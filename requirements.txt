@@ -2,3 +2,4 @@ gradio
 groq
 pdfplumber
 pillow
+spaces
