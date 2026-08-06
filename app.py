@@ -172,7 +172,13 @@ def diagnose_any_crop_image(pil_image):
 # Step 5 — Gradio app
 # ---------------------------------------------------------------------------
 def gradio_predict(image):
-    result = diagnose_any_crop_image(image)
+    if image is None:
+        return "Please upload a photo first."
+
+    try:
+        result = diagnose_any_crop_image(image)
+    except Exception as e:
+        return f"Something went wrong calling the model: {e}"
 
     if 'error' in result:
         return f"Could not read a result. {result['error']}"
@@ -191,7 +197,6 @@ def gradio_predict(image):
 **Diagnosis:**
 {result.get('diagnosis', 'n/a')}
 """
-
 
 demo = gr.Interface(
     fn=gradio_predict,
