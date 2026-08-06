@@ -9,6 +9,15 @@ import gradio as gr
 from PIL import Image
 from groq import Groq
 
+
+import spaces
+
+@spaces.GPU
+def _zerogpu_placeholder():
+    """Not actually used — ZeroGPU hardware requires at least one
+    @spaces.GPU function to exist at startup. This app's real inference
+    runs on Groq's servers, not locally, so this function does nothing."""
+    return None
 # ---------------------------------------------------------------------------
 # Config — reference PDFs live in a "reference_docs" folder inside this repo
 # ---------------------------------------------------------------------------
