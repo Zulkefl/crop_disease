@@ -1,13 +1,11 @@
 import os
-import base64
-import io
 import json
 import re
 
 import pdfplumber
 import gradio as gr
-from PIL import Image
-from groq import Groq
+from google import genai
+from google.genai import types
 
 
 import spaces
@@ -16,7 +14,7 @@ import spaces
 def _zerogpu_placeholder():
     """Not actually used — ZeroGPU hardware requires at least one
     @spaces.GPU function to exist at startup. This app's real inference
-    runs on Groq's servers, not locally, so this function does nothing."""
+    runs on Gemini's servers, not locally, so this function does nothing."""
     return None
 # ---------------------------------------------------------------------------
 # Config — reference PDFs live in a "reference_docs" folder inside this repo
@@ -28,9 +26,9 @@ CROPS = {
     'Maize': 'reference_docs/10-11-Diseases-of-Maize.pdf',
 }
 
-MODEL = 'qwen/qwen3.6-27b'  # current Groq multimodal (vision + text) model
+MODEL = 'gemini-3.6-flash'  # current Gemini GA multimodal (vision + text) model
 
-client = Groq(api_key=os.environ['GROQ_API_KEY'])  # set as a Space secret, not hardcoded
+client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])  # set as a Space secret, not hardcoded
 
 
 # ---------------------------------------------------------------------------
@@ -50,32 +48,17 @@ reference_texts = {name: extract_pdf_text(path) for name, path in CROPS.items()}
 
 
 # ---------------------------------------------------------------------------
-# Step 2 — Image encoding
-# ---------------------------------------------------------------------------
-def encode_image(pil_image, max_dimension=768):
-    img = pil_image.convert('RGB')
-    img.thumbnail((max_dimension, max_dimension))
-    buffer = io.BytesIO()
-    img.save(buffer, format='JPEG', quality=85)
-    return base64.b64encode(buffer.getvalue()).decode('utf-8')
-
-
-# ---------------------------------------------------------------------------
-# Step 3 — Prompt template and JSON parsing
+# Step 2 — Prompt template and JSON parsing
 # ---------------------------------------------------------------------------
 SYSTEM_PROMPT_TEMPLATE = '''You are an assistant that examines a photo of a <<CROP_NAME>> crop and determines
 whether it shows visible signs of disease, using ONLY the reference document provided below. Do not use
 outside or general knowledge — if something in the image doesn't match anything described in the reference
 document, say so explicitly rather than guessing.
-
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
-
 Respond with ONLY a JSON object, no other text before or after it. Here is an example of the exact format
 to follow (use your own real assessment based on the image and document, not these example values):
-
 {"has_disease": true, "disease_name": "Stem/black rust", "symptoms": "Reddish-brown pustules appear on leaves, stems and sheaths. The pustules often merge together as infection spreads. Later in the season they turn dark brown to black.", "diagnosis": "Spray Zineb at 2.5 kg/ha or Propioconazole at 0.1 percent. Avoid excess nitrogen fertilizer and grow resistant varieties."}
-
 Field rules:
 - has_disease: true or false, based on what you observe in the image.
 - disease_name: the exact disease name as it appears in the reference document, if has_disease is true.
@@ -112,64 +95,50 @@ def parse_json_response(raw):
 
 
 # ---------------------------------------------------------------------------
-# Step 4 — Crop detection + diagnosis
+# Step 3 — Crop detection + diagnosis
 # ---------------------------------------------------------------------------
-def detect_crop(b64_image):
-    response = client.chat.completions.create(
+def detect_crop(pil_image):
+    response = client.models.generate_content(
         model=MODEL,
-        messages=[
-            {'role': 'system', 'content': 'You identify which crop is shown in a photo. Respond with ONLY one word: Wheat, Rice, Cotton, Maize, or Unknown.'},
-            {
-                'role': 'user',
-                'content': [
-                    {'type': 'text', 'text': 'Which crop is shown in this photo?'},
-                    {'type': 'image_url', 'image_url': {'url': f'data:image/jpeg;base64,{b64_image}'}},
-                ],
-            },
-        ],
-        temperature=0.1,
-        max_completion_tokens=20,
-        reasoning_effort='none',
+        contents=['Which crop is shown in this photo?', pil_image],
+        config=types.GenerateContentConfig(
+            system_instruction='You identify which crop is shown in a photo. Respond with ONLY one word: Wheat, Rice, Cotton, Maize, or Unknown.',
+            temperature=0.1,
+            max_output_tokens=20,
+        ),
     )
-    return response.choices[0].message.content.strip()
+    return response.text.strip()
 
 
-def diagnose_crop_image(b64_image, crop_name):
+def diagnose_crop_image(pil_image, crop_name):
     reference_text = reference_texts[crop_name]
     system_prompt = build_system_prompt(crop_name, reference_text)
-    response = client.chat.completions.create(
+    response = client.models.generate_content(
         model=MODEL,
-        messages=[
-            {'role': 'system', 'content': system_prompt},
-            {
-                'role': 'user',
-                'content': [
-                    {'type': 'text', 'text': f'Examine this {crop_name.lower()} photo and return the JSON described.'},
-                    {'type': 'image_url', 'image_url': {'url': f'data:image/jpeg;base64,{b64_image}'}},
-                ],
-            },
-        ],
-        temperature=0.2,
-        max_completion_tokens=800,
-        reasoning_effort='none',
+        contents=[f'Examine this {crop_name.lower()} photo and return the JSON described.', pil_image],
+        config=types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            temperature=0.2,
+            max_output_tokens=800,
+            response_mime_type='application/json',
+        ),
     )
-    raw = response.choices[0].message.content
+    raw = response.text
     return parse_json_response(raw)
 
 
 def diagnose_any_crop_image(pil_image):
-    b64_image = encode_image(pil_image)
-    crop_guess = detect_crop(b64_image)
+    crop_guess = detect_crop(pil_image)
     matched_crop = next((c for c in CROPS if c.lower() in crop_guess.lower()), None)
     if matched_crop is None:
         return {'error': f'Could not confidently identify the crop (model said: "{crop_guess}")'}
-    result = diagnose_crop_image(b64_image, matched_crop)
+    result = diagnose_crop_image(pil_image, matched_crop)
     result['detected_crop'] = matched_crop
     return result
 
 
 # ---------------------------------------------------------------------------
-# Step 5 — Gradio app
+# Step 4 — Gradio app
 # ---------------------------------------------------------------------------
 def gradio_predict(image):
     if image is None:
@@ -190,10 +159,8 @@ def gradio_predict(image):
 
     return f"""### ⚠️ {result.get('disease_name', 'Unknown')}
 **Detected crop:** {crop_name}
-
 **Symptoms:**
 {result.get('symptoms', 'n/a')}
-
 **Diagnosis:**
 {result.get('diagnosis', 'n/a')}
 """
