@@ -4,8 +4,8 @@ import re
 
 import pdfplumber
 import gradio as gr
-from google import genai
-from google.genai import types
+from google import gemini
+from google.gemini import types
 
 
 import spaces
