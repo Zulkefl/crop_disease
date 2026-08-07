@@ -1,5 +1,5 @@
 gradio
-groq
+google-genai
 pdfplumber
 pillow
 spaces
