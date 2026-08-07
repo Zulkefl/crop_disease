@@ -104,6 +104,7 @@ def detect_crop(pil_image):
             system_instruction='You identify which crop is shown in a photo. Respond with ONLY one word: Wheat, Rice, Cotton, Maize, or Unknown.',
             temperature=0.1,
             max_output_tokens=20,
+            thinking_config=types.ThinkingConfig(thinking_budget=0),
         ),
     )
     return response.text.strip()
@@ -120,6 +121,7 @@ def diagnose_crop_image(pil_image, crop_name):
             temperature=0.2,
             max_output_tokens=800,
             response_mime_type='application/json',
+            thinking_config=types.ThinkingConfig(thinking_budget=0),
         ),
     )
     raw = response.text
