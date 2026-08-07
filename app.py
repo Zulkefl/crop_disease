@@ -159,9 +159,12 @@ def gradio_predict(image):
         return f"### ✅ No Disease Detected — {crop_name} Appears Healthy"
 
     return f"""### ⚠️ {result.get('disease_name', 'Unknown')}
+    
 **Detected crop:** {crop_name}
+
 **Symptoms:**
 {result.get('symptoms', 'n/a')}
+
 **Diagnosis:**
 {result.get('diagnosis', 'n/a')}
 """
