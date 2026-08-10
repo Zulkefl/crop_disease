@@ -37,3 +37,4 @@ reference_docs/10-11-Diseases-of-Maize.pdf filter=lfs diff=lfs merge=lfs -text
 reference_docs/15-17-Diseases-of-Cotton.pdf filter=lfs diff=lfs merge=lfs -text
 reference_docs/2-6-Diseases-of-Rice.pdf filter=lfs diff=lfs merge=lfs -text
 reference_docs/7-9-Diseases-of-Wheat.pdf filter=lfs diff=lfs merge=lfs -text
+reference_docs/18-21-Diseases-of-Sugarcane.pdf filter=lfs diff=lfs merge=lfs -text
