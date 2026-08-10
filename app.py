@@ -23,6 +23,7 @@ CROPS = {
     'Rice': 'reference_docs/2-6-Diseases-of-Rice.pdf',
     'Cotton': 'reference_docs/15-17-Diseases-of-Cotton.pdf',
     'Maize': 'reference_docs/10-11-Diseases-of-Maize.pdf',
+    'Sugercane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
 }
 
 MODEL = 'gemini-3.6-flash'  # current Gemini GA multimodal (vision + text) model
@@ -53,21 +54,31 @@ SYSTEM_PROMPT_TEMPLATE = '''You are an assistant that examines a photo of a <<CR
 whether it shows visible signs of disease, using ONLY the reference document provided below. Do not use
 outside or general knowledge — if something in the image doesn't match anything described in the reference
 document, say so explicitly rather than guessing.
+
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
+
 Respond with ONLY a JSON object, no other text before or after it. Here is an example of the exact format
 to follow (use your own real assessment based on the image and document, not these example values):
-{"has_disease": true, "disease_name": "Stem/black rust", "symptoms": "Reddish-brown pustules appear on leaves, stems and sheaths. The pustules often merge together as infection spreads. Later in the season they turn dark brown to black.", "diagnosis": "Spray Zineb at 2.5 kg/ha or Propioconazole at 0.1 percent. Avoid excess nitrogen fertilizer and grow resistant varieties."}
+
+{"has_disease": true, "disease_name_en": "Stem/black rust", "disease_name_ur": "تنے کا سیاہ زنگ", "symptoms_en": "Reddish-brown pustules appear on leaves, stems and sheaths. The pustules often merge together as infection spreads. Later in the season they turn dark brown to black.", "symptoms_ur": "پتوں، تنوں اور غلافوں پر سرخی مائل بھورے دانے نمودار ہوتے ہیں۔ انفیکشن پھیلنے کے ساتھ یہ دانے اکثر آپس میں مل جاتے ہیں۔ موسم کے آخر میں یہ گہرے بھورے سے سیاہ ہو جاتے ہیں۔", "diagnosis_en": "Spray Zineb at 2.5 kg/ha or Propioconazole at 0.1 percent. Avoid excess nitrogen fertilizer and grow resistant varieties.", "diagnosis_ur": "زائنیب 2.5 کلوگرام فی ہیکٹر یا پروپیوکونازول 0.1 فیصد کا اسپرے کریں۔ نائٹروجن کھاد کا زیادہ استعمال نہ کریں اور بیماری کے خلاف مزاحم اقسام کاشت کریں۔"}
+
 Field rules:
 - has_disease: true or false, based on what you observe in the image.
-- disease_name: the exact disease name as it appears in the reference document, if has_disease is true.
-  If has_disease is false, use the exact string "None - appears healthy".
-- symptoms: EXACTLY 3 short sentences describing the visible symptoms, drawn from the reference document's
-  description of this disease. If has_disease is false, use an empty string.
-- diagnosis: 2-3 short sentences with management/treatment steps, taken directly from the reference
-  document. Never invent advice not in the document. If has_disease is false, use an empty string.
-- If the photo is unclear, or shows something not covered in the reference document, set disease_name to
-  "Not covered in reference document" and briefly explain why in diagnosis.
+- disease_name_en / disease_name_ur: the exact disease name from the reference document, given in both
+  English and natural, fluent Urdu (proper Urdu script, not Roman/transliterated Urdu). If has_disease is
+  false, use "None - appears healthy" for _en and "کوئی بیماری نہیں - صحت مند" for _ur.
+- symptoms_en: EXACTLY 3 short sentences describing the visible symptoms, drawn from the reference
+  document. If has_disease is false, use an empty string.
+- symptoms_ur: a natural, fluent Urdu translation of symptoms_en — proper grammar and word order for a
+  Urdu-speaking farmer to read easily, not a literal word-for-word translation. Empty string if has_disease
+  is false.
+- diagnosis_en: 2-3 short sentences with management/treatment steps, taken directly from the reference
+  document. Never invent advice not in the document. Empty string if has_disease is false.
+- diagnosis_ur: a natural, fluent Urdu translation of diagnosis_en, same rules as symptoms_ur.
+- If the photo is unclear, or shows something not covered in the reference document, set disease_name_en to
+  "Not covered in reference document" (and a natural Urdu equivalent for disease_name_ur) and briefly
+  explain why in diagnosis_en / diagnosis_ur.
 '''
 
 
@@ -97,11 +108,12 @@ def parse_json_response(raw):
 # Step 3 — Crop detection + diagnosis
 # ---------------------------------------------------------------------------
 def detect_crop(pil_image):
+    crop_list = ', '.join(CROPS.keys())
     response = client.models.generate_content(
         model=MODEL,
         contents=['Which crop is shown in this photo?', pil_image],
         config=types.GenerateContentConfig(
-            system_instruction='You identify which crop is shown in a photo. Respond with ONLY one word: Wheat, Rice, Cotton, Maize, or Unknown.',
+            system_instruction=f'You identify which crop is shown in a photo. Respond with ONLY one word: {crop_list}, or Unknown.',
             temperature=0.1,
             max_output_tokens=20,
             thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
@@ -119,7 +131,7 @@ def diagnose_crop_image(pil_image, crop_name):
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
             temperature=0.2,
-            max_output_tokens=800,
+            max_output_tokens=1200,
             response_mime_type='application/json',
             thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
         ),
@@ -156,17 +168,30 @@ def gradio_predict(image):
     crop_name = result.get('detected_crop', 'Crop')
 
     if not result.get('has_disease'):
-        return f"### ✅ No Disease Detected — {crop_name} Appears Healthy"
+        return f"""### ✅ No Disease Detected — {crop_name} Appears Healthy
 
-    return f"""### ⚠️ {result.get('disease_name', 'Unknown')}
-    
+### ✅ کوئی بیماری نہیں ملی — {crop_name} صحت مند ہے
+"""
+
+    return f"""### ⚠️ {result.get('disease_name_en', 'Unknown')}
+
 **Detected crop:** {crop_name}
 
 **Symptoms:**
-{result.get('symptoms', 'n/a')}
+{result.get('symptoms_en', 'n/a')}
 
 **Diagnosis:**
-{result.get('diagnosis', 'n/a')}
+{result.get('diagnosis_en', 'n/a')}
+
+---
+
+### ⚠️ {result.get('disease_name_ur', 'نامعلوم')}
+
+**علامات:**
+{result.get('symptoms_ur', 'دستیاب نہیں')}
+
+**تشخیص:**
+{result.get('diagnosis_ur', 'دستیاب نہیں')}
 """
 
 demo = gr.Interface(
