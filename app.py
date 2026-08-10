@@ -199,7 +199,7 @@ demo = gr.Interface(
     inputs=gr.Image(type='pil', label='Upload a photo of the crop'),
     outputs=gr.Markdown(label='Result'),
     title='Multi-Crop Disease Screener (Document-Grounded)',
-    description='Upload a photo — the crop is detected automatically. Supports Wheat, Rice, Cotton, and Maize.',
+    description='Upload a photo — the crop is detected automatically. Supports Wheat, Rice, SugerCane, Cotton, and Maize.',
 )
 
 if __name__ == '__main__':
