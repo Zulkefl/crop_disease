@@ -153,6 +153,14 @@ def diagnose_any_crop_image(pil_image):
 # ---------------------------------------------------------------------------
 # Step 4 — Gradio app
 # ---------------------------------------------------------------------------
+CROP_NAMES_UR = {
+    'Wheat': 'گندم',
+    'Rice': 'چاول',
+    'Cotton': 'کپاس',
+    'Maize': 'مکئی',
+    'SugerCane': 'گنا',
+}
+
 def gradio_predict(image):
     if image is None:
         return "Please upload a photo first."
@@ -166,11 +174,12 @@ def gradio_predict(image):
         return f"Could not read a result. {result['error']}"
 
     crop_name = result.get('detected_crop', 'Crop')
+    crop_name_ur = CROP_NAMES_UR.get(crop_name, crop_name)
 
     if not result.get('has_disease'):
         return f"""### ✅ No Disease Detected — {crop_name} Appears Healthy
 
-### ✅ کوئی بیماری نہیں ملی — {crop_name} صحت مند ہے
+### ✅ کوئی بیماری نہیں ملی — {crop_name_ur} صحت مند ہے
 """
 
     return f"""### ⚠️ {result.get('disease_name_en', 'Unknown')}
@@ -187,13 +196,15 @@ def gradio_predict(image):
 
 ### ⚠️ {result.get('disease_name_ur', 'نامعلوم')}
 
+**کاشت شدہ فصل:** {crop_name_ur}
+
 **علامات:**
 {result.get('symptoms_ur', 'دستیاب نہیں')}
 
 **تشخیص:**
 {result.get('diagnosis_ur', 'دستیاب نہیں')}
 """
-
+    
 demo = gr.Interface(
     fn=gradio_predict,
     inputs=gr.Image(type='pil', label='Upload a photo of the crop'),
