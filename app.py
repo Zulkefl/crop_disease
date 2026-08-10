@@ -73,6 +73,9 @@ Field rules:
 - symptoms_ur: a natural, fluent Urdu translation of symptoms_en — proper grammar and word order for a
   Urdu-speaking farmer to read easily, not a literal word-for-word translation. Empty string if has_disease
   is false.
+- crop_name_ur: the natural Urdu word for the crop itself (<<CROP_NAME>>), NOT the disease name — e.g.
+  wheat -> گندم, rice -> چاول, cotton -> کپاس, maize -> مکئی, sugarcane -> گنا. Always include this field
+  regardless of has_disease.
 - diagnosis_en: 2-3 short sentences with management/treatment steps, taken directly from the reference
   document. Never invent advice not in the document. Empty string if has_disease is false.
 - diagnosis_ur: a natural, fluent Urdu translation of diagnosis_en, same rules as symptoms_ur.
@@ -174,7 +177,7 @@ def gradio_predict(image):
         return f"Could not read a result. {result['error']}"
 
     crop_name = result.get('detected_crop', 'Crop')
-    crop_name_ur = CROP_NAMES_UR.get(crop_name, crop_name)
+    crop_name_ur = result.get('crop_name_ur', crop_name)
 
     if not result.get('has_disease'):
         return f"""### ✅ No Disease Detected — {crop_name} Appears Healthy
