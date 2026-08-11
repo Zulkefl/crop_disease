@@ -7,14 +7,6 @@ import gradio as gr
 from google import genai
 from google.genai import types
 
-import spaces
-
-@spaces.GPU
-def _zerogpu_placeholder():
-    """Not actually used — ZeroGPU hardware requires at least one
-    @spaces.GPU function to exist at startup. This app's real inference
-    runs on Gemini's servers, not locally, so this function does nothing."""
-    return None
 # ---------------------------------------------------------------------------
 # Config — reference PDFs live in a "reference_docs" folder inside this repo
 # ---------------------------------------------------------------------------
@@ -108,7 +100,7 @@ def parse_json_response(raw):
 
 
 # ---------------------------------------------------------------------------
-# Step 3 — Crop detection + diagnosis
+# Step 3 — Crop detection (only used for Auto-detect) + diagnosis
 # ---------------------------------------------------------------------------
 def detect_crop(pil_image):
     crop_list = ', '.join(CROPS.keys())
@@ -140,43 +132,46 @@ def diagnose_crop_image(pil_image, crop_name):
         ),
     )
     raw = response.text
-    return parse_json_response(raw)
+    result = parse_json_response(raw)
+    if 'error' not in result:
+        result['detected_crop'] = crop_name
+    return result
 
 
 def diagnose_any_crop_image(pil_image):
+    """Used only when the user leaves the dropdown on Auto-detect.
+    Costs an extra Gemini call up front to guess the crop — picking the
+    crop manually in the UI skips this entirely."""
     crop_guess = detect_crop(pil_image)
     matched_crop = next((c for c in CROPS if c.lower() in crop_guess.lower()), None)
     if matched_crop is None:
         return {'error': f'Could not confidently identify the crop (model said: "{crop_guess}")'}
-    result = diagnose_crop_image(pil_image, matched_crop)
-    result['detected_crop'] = matched_crop
-    return result
+    return diagnose_crop_image(pil_image, matched_crop)
 
 
 # ---------------------------------------------------------------------------
 # Step 4 — Gradio app
 # ---------------------------------------------------------------------------
-CROP_NAMES_UR = {
-    'Wheat': 'گندم',
-    'Rice': 'چاول',
-    'Cotton': 'کپاس',
-    'Maize': 'مکئی',
-    'SugerCane': 'گنا',
-}
+AUTO_DETECT = 'Auto-detect'
+CROP_CHOICES = [AUTO_DETECT] + list(CROPS.keys())
 
-def gradio_predict(image):
+
+def gradio_predict(image, crop_choice):
     if image is None:
-        return "Please upload a photo first."
+        return 'Please upload a photo first.'
 
     try:
-        result = diagnose_any_crop_image(image)
+        if crop_choice == AUTO_DETECT:
+            result = diagnose_any_crop_image(image)
+        else:
+            result = diagnose_crop_image(image, crop_choice)
     except Exception as e:
-        return f"Something went wrong calling the model: {e}"
+        return f'Something went wrong calling the model: {e}'
 
     if 'error' in result:
         return f"Could not read a result. {result['error']}"
 
-    crop_name = result.get('detected_crop', 'Crop')
+    crop_name = result.get('detected_crop', crop_choice)
     crop_name_ur = result.get('crop_name_ur', crop_name)
 
     if not result.get('has_disease'):
@@ -207,14 +202,21 @@ def gradio_predict(image):
 **تشخیص:**
 {result.get('diagnosis_ur', 'دستیاب نہیں')}
 """
-    
+
+
 demo = gr.Interface(
     fn=gradio_predict,
-    inputs=gr.Image(type='pil', label='Upload a photo of the crop'),
+    inputs=[
+        gr.Image(type='pil', label='Upload a photo of the crop'),
+        gr.Dropdown(choices=CROP_CHOICES, value=AUTO_DETECT, label='Crop (pick it if you know it — faster than Auto-detect)'),
+    ],
     outputs=gr.Markdown(label='Result'),
     title='Multi-Crop Disease Screener (Document-Grounded)',
-    description='Upload a photo — the crop is detected automatically. Supports Wheat, Rice, SugerCane, Cotton, and Maize.',
+    description='Upload a photo. Pick your crop from the dropdown for the fastest result, or leave it on Auto-detect. Supports Wheat, Rice, Sugercane, Cotton, and Maize.',
 )
 
 if __name__ == '__main__':
-    demo.launch()
+    # default_concurrency_limit lets multiple users' Gemini calls run in
+    # parallel instead of queuing one-at-a-time — these are I/O-bound network
+    # waits, not local compute, so there's no CPU-tier reason to serialize them.
+    demo.queue(default_concurrency_limit=10).launch()
