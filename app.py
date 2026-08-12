@@ -1,11 +1,13 @@
 import os
 import json
 import re
+import time
 
 import pdfplumber
 import gradio as gr
 from google import genai
 from google.genai import types
+from google.genai.errors import ClientError
 
 # ---------------------------------------------------------------------------
 # Config
@@ -28,7 +30,8 @@ SEARCH_CROPS = [
 
 ALL_CROPS = list(PDF_CROPS.keys()) + SEARCH_CROPS
 
-MODEL = 'gemini-3.6-flash'  # current Gemini GA multimodal (vision + text) model
+MODEL = 'gemini-3.6-flash'  # main diagnosis model (GA multimodal)
+DETECT_MODEL = 'gemini-3.5-flash-lite'  # cheap classification-only model — separate free-tier quota bucket from MODEL
 
 client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])  # set as a Space secret, not hardcoded
 grounding_tool = types.Tool(google_search=types.GoogleSearch())
@@ -154,14 +157,31 @@ def parse_json_response(raw):
 # ---------------------------------------------------------------------------
 # Step 3 — Crop detection (only used for Auto-detect) + diagnosis
 # ---------------------------------------------------------------------------
+def generate_with_retry(max_retries=2, **kwargs):
+    """Wraps client.models.generate_content with short backoff retries on
+    429 (rate limit) errors — smooths over brief traffic spikes instead of
+    failing the user's request on the first hiccup. Does not help once the
+    daily quota is fully exhausted; that still surfaces as an error."""
+    delay = 2
+    for attempt in range(max_retries + 1):
+        try:
+            return client.models.generate_content(**kwargs)
+        except ClientError as e:
+            is_rate_limit = getattr(e, 'code', None) == 429 or '429' in str(e)
+            if is_rate_limit and attempt < max_retries:
+                time.sleep(delay)
+                delay *= 2
+                continue
+            raise
+
+
 def detect_crop(pil_image):
     crop_list = ', '.join(ALL_CROPS)
-    response = client.models.generate_content(
-        model=MODEL,
+    response = generate_with_retry(
+        model=DETECT_MODEL,
         contents=['Which crop is shown in this photo?', pil_image],
         config=types.GenerateContentConfig(
             system_instruction=f'You identify which crop is shown in a photo. Respond with ONLY one word: {crop_list}, or Unknown.',
-            temperature=0.1,
             max_output_tokens=20,
             thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
         ),
@@ -174,12 +194,11 @@ def diagnose_crop_image(pil_image, crop_name):
     this crop, otherwise falls back to live Google Search grounding."""
     if crop_name in PDF_CROPS:
         system_prompt = build_system_prompt(crop_name, reference_texts[crop_name])
-        response = client.models.generate_content(
+        response = generate_with_retry(
             model=MODEL,
             contents=[f'Examine this {crop_name.lower()} photo and return the JSON described.', pil_image],
             config=types.GenerateContentConfig(
                 system_instruction=system_prompt,
-                temperature=0.2,
                 max_output_tokens=1200,
                 response_mime_type='application/json',
                 thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
@@ -190,12 +209,11 @@ def diagnose_crop_image(pil_image, crop_name):
         # reliably supported alongside tool use, so we rely on the prompt's
         # explicit JSON instruction + parse_json_response's fence-stripping.
         system_prompt = build_search_system_prompt(crop_name)
-        response = client.models.generate_content(
+        response = generate_with_retry(
             model=MODEL,
             contents=[f'Examine this {crop_name.lower()} photo and return the JSON described.', pil_image],
             config=types.GenerateContentConfig(
                 system_instruction=system_prompt,
-                temperature=0.2,
                 max_output_tokens=1200,
                 tools=[grounding_tool],
                 thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
@@ -235,6 +253,12 @@ def gradio_predict(image, crop_choice):
             result = diagnose_any_crop_image(image)
         else:
             result = diagnose_crop_image(image, crop_choice)
+    except ClientError as e:
+        if getattr(e, 'code', None) == 429 or '429' in str(e):
+            return ('The service is getting a lot of requests right now. '
+                    'Please wait a minute and try again.\n\n'
+                    'زیادہ درخواستوں کی وجہ سے سروس مصروف ہے۔ براہ کرم ایک منٹ انتظار کریں اور دوبارہ کوشش کریں۔')
+        return f'Something went wrong calling the model: {e}'
     except Exception as e:
         return f'Something went wrong calling the model: {e}'
 
