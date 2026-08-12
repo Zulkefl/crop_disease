@@ -8,9 +8,10 @@ from google import genai
 from google.genai import types
 
 # ---------------------------------------------------------------------------
-# Config — reference PDFs live in a "reference_docs" folder inside this repo
+# Config
 # ---------------------------------------------------------------------------
-CROPS = {
+# PDF_CROPS: document-grounded — reference PDFs live in "reference_docs/"
+PDF_CROPS = {
     'Wheat': 'reference_docs/7-9-Diseases-of-Wheat.pdf',
     'Rice': 'reference_docs/2-6-Diseases-of-Rice.pdf',
     'Cotton': 'reference_docs/15-17-Diseases-of-Cotton.pdf',
@@ -18,9 +19,19 @@ CROPS = {
     'Sugercane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
 }
 
+# SEARCH_CROPS: no reference PDF available — grounded live via Google Search
+# instead. Add crops here freely; no PDF sourcing required.
+SEARCH_CROPS = [
+    'Bajra', 'Jowar', 'Sesamum', 'Turmeric', 'Chilies',
+    'Groundnut', 'Soybean', 'Safflower', 'Sunflower',
+]
+
+ALL_CROPS = list(PDF_CROPS.keys()) + SEARCH_CROPS
+
 MODEL = 'gemini-3.6-flash'  # current Gemini GA multimodal (vision + text) model
 
 client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])  # set as a Space secret, not hardcoded
+grounding_tool = types.Tool(google_search=types.GoogleSearch())
 
 
 # ---------------------------------------------------------------------------
@@ -36,7 +47,7 @@ def extract_pdf_text(pdf_path):
     return '\n\n'.join(all_text)
 
 
-reference_texts = {name: extract_pdf_text(path) for name, path in CROPS.items()}
+reference_texts = {name: extract_pdf_text(path) for name, path in PDF_CROPS.items()}
 
 
 # ---------------------------------------------------------------------------
@@ -77,10 +88,51 @@ Field rules:
 '''
 
 
+# Same JSON field rules as SYSTEM_PROMPT_TEMPLATE, but grounded via live
+# Google Search results instead of a fixed reference document — used for
+# crops with no sourced PDF (SEARCH_CROPS).
+SEARCH_SYSTEM_PROMPT_TEMPLATE = '''You are an assistant that examines a photo of a <<CROP_NAME>> crop and determines
+whether it shows visible signs of disease. Use the Google Search tool to find authoritative agricultural
+extension, university, or research information about <<CROP_NAME>> diseases before answering — prefer
+government agriculture department sites, university extension publications, and peer-reviewed sources over
+forums or unverified blogs. If nothing found matches what you see in the image, say so explicitly rather
+than guessing.
+
+Respond with ONLY a JSON object, no other text before or after it. Here is an example of the exact format
+to follow (use your own real assessment based on the image and your search results, not these example
+values):
+
+{"has_disease": true, "disease_name_en": "Downy mildew", "disease_name_ur": "پھپھوندی", "symptoms_en": "Yellowing appears on the upper leaf surface with a downy white-to-gray growth on the underside. Infected leaves become distorted and stunted. Severely affected plants show poor grain or pod formation.", "symptoms_ur": "پتوں کی اوپری سطح پر زردی نمودار ہوتی ہے اور نیچے کی سطح پر سفید سے سرمئی پھپھوندی نظر آتی ہے۔ متاثرہ پتے بگڑ جاتے ہیں اور نشوونما رک جاتی ہے۔ شدید متاثرہ پودوں میں دانے یا پھلیاں کم بنتی ہیں۔", "diagnosis_en": "Remove and destroy infected plants early. Apply a recommended fungicide such as Metalaxyl-based seed treatment before sowing. Avoid dense planting and ensure good field drainage.", "diagnosis_ur": "متاثرہ پودوں کو جلد اکھاڑ کر تلف کریں۔ بوائی سے پہلے میٹالیکسل والی بیج کی دوا استعمال کریں۔ گنجان بوائی سے گریز کریں اور کھیت میں پانی کی نکاسی بہتر رکھیں۔"}
+
+Field rules:
+- has_disease: true or false, based on what you observe in the image.
+- disease_name_en / disease_name_ur: the disease name found via search, given in both English and natural,
+  fluent Urdu (proper Urdu script, not Roman/transliterated Urdu). If has_disease is false, use
+  "None - appears healthy" for _en and "کوئی بیماری نہیں - صحت مند" for _ur.
+- symptoms_en: EXACTLY 3 short sentences describing the visible symptoms, drawn from what you found. Empty
+  string if has_disease is false.
+- symptoms_ur: a natural, fluent Urdu translation of symptoms_en — proper grammar and word order for a
+  Urdu-speaking farmer to read easily, not a literal word-for-word translation. Empty string if has_disease
+  is false.
+- crop_name_ur: the natural Urdu word for the crop itself (<<CROP_NAME>>), NOT the disease name. Always
+  include this field regardless of has_disease.
+- diagnosis_en: 2-3 short sentences with management/treatment steps from what you found. Never invent
+  advice you didn't find. Empty string if has_disease is false.
+- diagnosis_ur: a natural, fluent Urdu translation of diagnosis_en, same rules as symptoms_ur.
+- If the photo is unclear, or nothing relevant turns up in search, set disease_name_en to "Not confidently
+  identified" (and a natural Urdu equivalent for disease_name_ur) and briefly explain why in diagnosis_en /
+  diagnosis_ur.
+'''
+
+
 def build_system_prompt(crop_name, reference_text):
     return (SYSTEM_PROMPT_TEMPLATE
             .replace('<<CROP_NAME>>', crop_name.lower())
             .replace('<<REFERENCE_TEXT>>', reference_text))
+
+
+def build_search_system_prompt(crop_name):
+    return SEARCH_SYSTEM_PROMPT_TEMPLATE.replace('<<CROP_NAME>>', crop_name.lower())
 
 
 def parse_json_response(raw):
@@ -103,7 +155,7 @@ def parse_json_response(raw):
 # Step 3 — Crop detection (only used for Auto-detect) + diagnosis
 # ---------------------------------------------------------------------------
 def detect_crop(pil_image):
-    crop_list = ', '.join(CROPS.keys())
+    crop_list = ', '.join(ALL_CROPS)
     response = client.models.generate_content(
         model=MODEL,
         contents=['Which crop is shown in this photo?', pil_image],
@@ -118,21 +170,39 @@ def detect_crop(pil_image):
 
 
 def diagnose_crop_image(pil_image, crop_name):
-    reference_text = reference_texts[crop_name]
-    system_prompt = build_system_prompt(crop_name, reference_text)
-    response = client.models.generate_content(
-        model=MODEL,
-        contents=[f'Examine this {crop_name.lower()} photo and return the JSON described.', pil_image],
-        config=types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            temperature=0.2,
-            max_output_tokens=1200,
-            response_mime_type='application/json',
-            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
-        ),
-    )
-    raw = response.text
-    result = parse_json_response(raw)
+    """Routes to PDF-grounded diagnosis if a reference document exists for
+    this crop, otherwise falls back to live Google Search grounding."""
+    if crop_name in PDF_CROPS:
+        system_prompt = build_system_prompt(crop_name, reference_texts[crop_name])
+        response = client.models.generate_content(
+            model=MODEL,
+            contents=[f'Examine this {crop_name.lower()} photo and return the JSON described.', pil_image],
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=0.2,
+                max_output_tokens=1200,
+                response_mime_type='application/json',
+                thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
+            ),
+        )
+    else:
+        # Search-grounded crops: response_mime_type='application/json' isn't
+        # reliably supported alongside tool use, so we rely on the prompt's
+        # explicit JSON instruction + parse_json_response's fence-stripping.
+        system_prompt = build_search_system_prompt(crop_name)
+        response = client.models.generate_content(
+            model=MODEL,
+            contents=[f'Examine this {crop_name.lower()} photo and return the JSON described.', pil_image],
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=0.2,
+                max_output_tokens=1200,
+                tools=[grounding_tool],
+                thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
+            ),
+        )
+
+    result = parse_json_response(response.text)
     if 'error' not in result:
         result['detected_crop'] = crop_name
     return result
@@ -143,7 +213,7 @@ def diagnose_any_crop_image(pil_image):
     Costs an extra Gemini call up front to guess the crop — picking the
     crop manually in the UI skips this entirely."""
     crop_guess = detect_crop(pil_image)
-    matched_crop = next((c for c in CROPS if c.lower() in crop_guess.lower()), None)
+    matched_crop = next((c for c in ALL_CROPS if c.lower() in crop_guess.lower()), None)
     if matched_crop is None:
         return {'error': f'Could not confidently identify the crop (model said: "{crop_guess}")'}
     return diagnose_crop_image(pil_image, matched_crop)
@@ -153,7 +223,7 @@ def diagnose_any_crop_image(pil_image):
 # Step 4 — Gradio app
 # ---------------------------------------------------------------------------
 AUTO_DETECT = 'Auto-detect'
-CROP_CHOICES = [AUTO_DETECT] + list(CROPS.keys())
+CROP_CHOICES = [AUTO_DETECT] + ALL_CROPS
 
 
 def gradio_predict(image, crop_choice):
@@ -211,8 +281,13 @@ demo = gr.Interface(
         gr.Dropdown(choices=CROP_CHOICES, value=AUTO_DETECT, label='Crop (pick it if you know it — faster than Auto-detect)'),
     ],
     outputs=gr.Markdown(label='Result'),
-    title='Multi-Crop Disease Screener (Document-Grounded)',
-    description='Upload a photo. Pick your crop from the dropdown for the fastest result, or leave it on Auto-detect. Supports Wheat, Rice, Sugercane, Cotton, and Maize.',
+    title='Multi-Crop Disease Screener',
+    description=(
+        'Upload a photo. Pick your crop from the dropdown for the fastest result, or leave it on '
+        'Auto-detect. Rabi/reference-grounded: Wheat, Rice, Sugercane, Cotton, Maize. '
+        'Kharif (search-grounded): Bajra, Jowar, Sesamum, Turmeric, Chilies, Groundnut, Soybean, '
+        'Safflower, Sunflower.'
+    ),
 )
 
 if __name__ == '__main__':
