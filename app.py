@@ -9,15 +9,6 @@ from google import genai
 from google.genai import types
 from google.genai.errors import ClientError
 
-import sys
-
-_original_unraisablehook = sys.unraisablehook
-def _suppress_asyncio_fd_noise(unraisable):
-    if (unraisable.exc_type is ValueError
-            and 'Invalid file descriptor' in str(unraisable.exc_value)):
-        return
-    _original_unraisablehook(unraisable)
-sys.unraisablehook = _suppress_asyncio_fd_noise
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
@@ -180,14 +171,30 @@ def diagnose_crop_image(pil_image, crop_name):
 # No Auto-detect anymore — crop selection is mandatory. This is faster (one
 # Gemini call per request instead of two) and more reliable (no risk of the
 # auto-detect step misidentifying the crop and grounding on the wrong doc).
-CROP_CHOICES = ALL_CROPS
+CROP_NAME_UR = {
+    'Wheat': 'گندم',
+    'Rice': 'چاول',
+    'Cotton': 'کپاس',
+    'Maize': 'مکئی',
+    'Sugercane': 'گنا',
+    'Soybean': 'سویابین',
+    'Groundnut': 'مونگ پھلی',
+    'Sesamum': 'تل',
+    'Safflower': 'کسم',
+    'Sunflower': 'سورج مکھی',
+}
+
+# Dropdown shows "English (Urdu)" labels, but the value passed into
+# gradio_predict is still the plain English crop name — matches PDF_CROPS
+# keys, so nothing downstream needs to change.
+CROP_CHOICES = [(f'{crop} ({CROP_NAME_UR[crop]})', crop) for crop in ALL_CROPS]
 
 
 def gradio_predict(image, crop_choice):
     if image is None:
         return 'Please upload a photo first.'
 
-    if crop_choice not in CROP_CHOICES:
+    if crop_choice not in ALL_CROPS:
         return ('Please select a crop from the dropdown before submitting.\n\n'
                 'براہ کرم جمع کروانے سے پہلے ڈراپ ڈاؤن سے فصل منتخب کریں۔')
 
