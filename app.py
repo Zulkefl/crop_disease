@@ -34,7 +34,6 @@ PDF_CROPS = {
 ALL_CROPS = list(PDF_CROPS.keys())
 
 MODEL = 'gemini-3.6-flash'  # main diagnosis model (GA multimodal)
-DETECT_MODEL = 'gemini-3.5-flash-lite'  # cheap classification-only model — separate free-tier quota bucket from MODEL
 
 client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])  # set as a Space secret, not hardcoded
 
@@ -147,20 +146,6 @@ def generate_with_retry(max_retries=2, **kwargs):
             raise
 
 
-def detect_crop(pil_image):
-    crop_list = ', '.join(ALL_CROPS)
-    response = generate_with_retry(
-        model=DETECT_MODEL,
-        contents=['Which crop is shown in this photo?', pil_image],
-        config=types.GenerateContentConfig(
-            system_instruction=f'You identify which crop is shown in a photo. Respond with ONLY one word: {crop_list}, or Unknown.',
-            max_output_tokens=20,
-            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
-        ),
-    )
-    return response.text.strip()
-
-
 def diagnose_crop_image(pil_image, crop_name):
     system_prompt = build_system_prompt(crop_name, reference_texts[crop_name])
     response = generate_with_retry(
@@ -179,33 +164,25 @@ def diagnose_crop_image(pil_image, crop_name):
     return result
 
 
-def diagnose_any_crop_image(pil_image):
-    """Used only when the user leaves the dropdown on Auto-detect.
-    Costs an extra Gemini call up front to guess the crop — picking the
-    crop manually in the UI skips this entirely."""
-    crop_guess = detect_crop(pil_image)
-    matched_crop = next((c for c in ALL_CROPS if c.lower() in crop_guess.lower()), None)
-    if matched_crop is None:
-        return {'error': f'Could not confidently identify the crop (model said: "{crop_guess}")'}
-    return diagnose_crop_image(pil_image, matched_crop)
-
-
 # ---------------------------------------------------------------------------
 # Step 4 — Gradio app
 # ---------------------------------------------------------------------------
-AUTO_DETECT = 'Auto-detect'
-CROP_CHOICES = [AUTO_DETECT] + ALL_CROPS
+# No Auto-detect anymore — crop selection is mandatory. This is faster (one
+# Gemini call per request instead of two) and more reliable (no risk of the
+# auto-detect step misidentifying the crop and grounding on the wrong doc).
+CROP_CHOICES = ALL_CROPS
 
 
 def gradio_predict(image, crop_choice):
     if image is None:
         return 'Please upload a photo first.'
 
+    if crop_choice not in CROP_CHOICES:
+        return ('Please select a crop from the dropdown before submitting.\n\n'
+                'براہ کرم جمع کروانے سے پہلے ڈراپ ڈاؤن سے فصل منتخب کریں۔')
+
     try:
-        if crop_choice == AUTO_DETECT:
-            result = diagnose_any_crop_image(image)
-        else:
-            result = diagnose_crop_image(image, crop_choice)
+        result = diagnose_crop_image(image, crop_choice)
     except ClientError as e:
         if getattr(e, 'code', None) == 429 or '429' in str(e):
             return ('The service is getting a lot of requests right now. '
@@ -255,13 +232,13 @@ demo = gr.Interface(
     fn=gradio_predict,
     inputs=[
         gr.Image(type='pil', label='Upload a photo of the crop'),
-        gr.Dropdown(choices=CROP_CHOICES, value=AUTO_DETECT, label='Crop (pick it if you know it — faster than Auto-detect)'),
+        gr.Dropdown(choices=CROP_CHOICES, value=None, label='Select your crop (required)'),
     ],
     outputs=gr.Markdown(label='Result'),
     title='Multi-Crop Disease Screener',
     description=(
-        'Upload a photo. Pick your crop from the dropdown for the fastest result, or leave it on '
-        'Auto-detect. Supported crops (all document-grounded): Wheat, Rice, Sugercane, Cotton, Maize, '
+        'Upload a photo and select your crop from the dropdown, then click Submit. '
+        'Supported crops (all document-grounded): Wheat, Rice, Sugercane, Cotton, Maize, '
         'Groundnut, Soybean, Sesamum, Safflower, Sunflower.'
     ),
 )
