@@ -9,6 +9,15 @@ from google import genai
 from google.genai import types
 from google.genai.errors import ClientError
 
+import sys
+
+_original_unraisablehook = sys.unraisablehook
+def _suppress_asyncio_fd_noise(unraisable):
+    if (unraisable.exc_type is ValueError
+            and 'Invalid file descriptor' in str(unraisable.exc_value)):
+        return
+    _original_unraisablehook(unraisable)
+sys.unraisablehook = _suppress_asyncio_fd_noise
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
