@@ -21,11 +21,11 @@ PDF_CROPS = {
     'Sugercane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
     # These 5 share one combined reference file (same source as the others,
     # gau.edu.bd — one lecture note covering multiple oilseed crops):
-    'Groundnut': 'reference_docs/24-28-Diseases-of-Oil-Seed.txt',
-    'Soybean': 'reference_docs/24-28-Diseases-of-Oil-Seed.txt',
-    'Sesamum': 'reference_docs/24-28-Diseases-of-Oil-Seed.txt',
-    'Safflower': 'reference_docs/24-28-Diseases-of-Oil-Seed.txt',
-    'Sunflower': 'reference_docs/24-28-Diseases-of-Oil-Seed.txt',
+    'Groundnut': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    'Soybean': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    'Sesamum': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    'Safflower': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    'Sunflower': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
 }
 
 # SEARCH_CROPS removed — every crop shown in the app now has real PDF
