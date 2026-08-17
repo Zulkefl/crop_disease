@@ -190,13 +190,13 @@ CROP_NAME_UR = {
 CROP_CHOICES = [(f'{crop} ({CROP_NAME_UR[crop]})', crop) for crop in ALL_CROPS]
 
 
-def gradio_predict(image, crop_choice):
-    if image is None:
-        return 'Please upload a photo first.'
-
+def gradio_predict(crop_choice, image):
     if crop_choice not in ALL_CROPS:
-        return ('Please select a crop from the dropdown before submitting.\n\n'
-                'براہ کرم جمع کروانے سے پہلے ڈراپ ڈاؤن سے فصل منتخب کریں۔')
+        return ('Please select a crop from the list before submitting.\n\n'
+                'براہ کرم جمع کروانے سے پہلے فہرست سے فصل منتخب کریں۔')
+
+    if image is None:
+        return 'Please upload a photo of the crop.'
 
     try:
         result = diagnose_crop_image(image, crop_choice)
@@ -248,13 +248,14 @@ def gradio_predict(image, crop_choice):
 demo = gr.Interface(
     fn=gradio_predict,
     inputs=[
-        gr.Image(type='pil', label='Upload a photo of the crop'),
-        gr.Dropdown(choices=CROP_CHOICES, value=None, label='Select your crop (required)'),
+        gr.Dropdown(choices=CROP_CHOICES, value=None,
+                    label='Step 1: Select your crop (required) — اپنی فصل منتخب کریں'),
+        gr.Image(type='pil', label='Step 2: Upload a photo of the crop — فصل کی تصویر اپلوڈ کریں'),
     ],
     outputs=gr.Markdown(label='Result'),
     title='Multi-Crop Disease Screener',
     description=(
-        'Upload a photo and select your crop from the dropdown, then click Submit. '
+        'First pick your crop from the list, then upload a photo, then click Submit. '
         'Supported crops (all document-grounded): Wheat, Rice, Sugercane, Cotton, Maize, '
         'Groundnut, Soybean, Sesamum, Safflower, Sunflower.'
     ),
