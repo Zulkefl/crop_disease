@@ -192,36 +192,49 @@ CROP_CHOICES = [(f'{crop} ({CROP_NAME_UR[crop]})', crop) for crop in ALL_CROPS]
 
 def gradio_predict(crop_choice, image):
     if crop_choice not in ALL_CROPS:
-        return ('Please select a crop from the list before submitting.\n\n'
-                'براہ کرم جمع کروانے سے پہلے فہرست سے فصل منتخب کریں۔')
+        yield ('Please select a crop from the list before submitting.\n\n'
+               'براہ کرم جمع کروانے سے پہلے فہرست سے فصل منتخب کریں۔')
+        return
 
     if image is None:
-        return 'Please upload a photo of the crop.'
+        yield 'Please upload a photo of the crop.'
+        return
+
+    # Immediate feedback the moment Submit is clicked — the model call below
+    # takes 10-20s, so without this the user has no confirmation the click
+    # registered. This replaces itself with the real result once ready.
+    yield ('⏳ Analyzing your photo — usually takes 10–20 seconds...\n\n'
+           'آپ کی تصویر کا تجزیہ ہو رہا ہے — عام طور پر 10-20 سیکنڈ لگتے ہیں...')
 
     try:
         result = diagnose_crop_image(image, crop_choice)
     except ClientError as e:
         if getattr(e, 'code', None) == 429 or '429' in str(e):
-            return ('The service is getting a lot of requests right now. '
-                    'Please wait a minute and try again.\n\n'
-                    'زیادہ درخواستوں کی وجہ سے سروس مصروف ہے۔ براہ کرم ایک منٹ انتظار کریں اور دوبارہ کوشش کریں۔')
-        return f'Something went wrong calling the model: {e}'
+            yield ('The service is getting a lot of requests right now. '
+                   'Please wait a minute and try again.\n\n'
+                   'زیادہ درخواستوں کی وجہ سے سروس مصروف ہے۔ براہ کرم ایک منٹ انتظار کریں اور دوبارہ کوشش کریں۔')
+            return
+        yield f'Something went wrong calling the model: {e}'
+        return
     except Exception as e:
-        return f'Something went wrong calling the model: {e}'
+        yield f'Something went wrong calling the model: {e}'
+        return
 
     if 'error' in result:
-        return f"Could not read a result. {result['error']}"
+        yield f"Could not read a result. {result['error']}"
+        return
 
     crop_name = result.get('detected_crop', crop_choice)
     crop_name_ur = result.get('crop_name_ur', crop_name)
 
     if not result.get('has_disease'):
-        return f"""### ✅ No Disease Detected — {crop_name} Appears Healthy
+        yield f"""### ✅ No Disease Detected — {crop_name} Appears Healthy
 
 ### ✅ کوئی بیماری نہیں ملی — {crop_name_ur} صحت مند ہے
 """
+        return
 
-    return f"""### ⚠️ {result.get('disease_name_en', 'Unknown')}
+    yield f"""### ⚠️ {result.get('disease_name_en', 'Unknown')}
 
 **Detected crop:** {crop_name}
 
@@ -243,6 +256,7 @@ def gradio_predict(crop_choice, image):
 **تشخیص:**
 {result.get('diagnosis_ur', 'دستیاب نہیں')}
 """
+
 
 
 demo = gr.Interface(
