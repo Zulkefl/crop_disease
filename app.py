@@ -374,7 +374,7 @@ uploaded the correct photo, then click Submit again.
 
 
 
-with gr.Blocks(title='Multi-Crop Disease Screener') as demo:
+with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
     gr.Markdown('# Multi-Crop Disease Screener')
     gr.Markdown(
         'First pick your crop from the list, then upload a photo, then click Submit. '
