@@ -69,10 +69,21 @@ reference_texts = {name: _loaded_reference_texts[path] for name, path in PDF_CRO
 # ---------------------------------------------------------------------------
 # Step 2 — Prompt template and JSON parsing
 # ---------------------------------------------------------------------------
-SYSTEM_PROMPT_TEMPLATE = '''You are an assistant that examines a photo of a <<CROP_NAME>> crop and determines
-whether it shows visible signs of disease, using ONLY the reference document provided below. Do not use
-outside or general knowledge — if something in the image doesn't match anything described in the reference
-document, say so explicitly rather than guessing.
+SYSTEM_PROMPT_TEMPLATE = '''You are an assistant that examines a photo submitted as a <<CROP_NAME>> crop photo.
+
+STEP 1 — Crop identity check (use your general visual knowledge here, not the reference document):
+Judge whether the photo plausibly shows a <<CROP_NAME>> plant (leaf, stem, field, or crop part). Only flag
+a mismatch if you are reasonably confident the photo shows a clearly different, identifiable crop (e.g.
+selected crop is Wheat but the photo is obviously rice, cotton, or maize). If the photo is a zoomed-in
+leaf/lesion shot, unclear, or could plausibly be <<CROP_NAME>>, do NOT treat it as a mismatch — default to
+assuming it matches when unsure.
+
+STEP 2 — Disease diagnosis (ONLY if Step 1 found no mismatch):
+Determine whether the photo shows visible signs of disease, using ONLY the reference document provided
+below. Do not use outside or general knowledge for this step — if something in the image doesn't match
+anything described in the reference document, say so explicitly rather than guessing. If Step 1 found a
+mismatch, SKIP this step entirely: leave has_disease false and the symptom/diagnosis fields empty, since
+the <<CROP_NAME>> reference document does not apply to a different crop.
 
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
@@ -80,10 +91,17 @@ REFERENCE DOCUMENT:
 Respond with ONLY a JSON object, no other text before or after it. Here is an example of the exact format
 to follow (use your own real assessment based on the image and document, not these example values):
 
-{"has_disease": true, "disease_name_en": "Stem/black rust", "disease_name_ur": "تنے کا سیاہ زنگ", "symptoms_en": "Reddish-brown pustules appear on leaves, stems and sheaths. The pustules often merge together as infection spreads. Later in the season they turn dark brown to black.", "symptoms_ur": "پتوں، تنوں اور غلافوں پر سرخی مائل بھورے دانے نمودار ہوتے ہیں۔ انفیکشن پھیلنے کے ساتھ یہ دانے اکثر آپس میں مل جاتے ہیں۔ موسم کے آخر میں یہ گہرے بھورے سے سیاہ ہو جاتے ہیں۔", "diagnosis_en": "Spray Zineb at 2.5 kg/ha or Propioconazole at 0.1 percent. Avoid excess nitrogen fertilizer and grow resistant varieties.", "diagnosis_ur": "زائنیب 2.5 کلوگرام فی ہیکٹر یا پروپیوکونازول 0.1 فیصد کا اسپرے کریں۔ نائٹروجن کھاد کا زیادہ استعمال نہ کریں اور بیماری کے خلاف مزاحم اقسام کاشت کریں۔"}
+{"image_matches_selected_crop": true, "likely_actual_crop_en": "", "likely_actual_crop_ur": "", "has_disease": true, "disease_name_en": "Stem/black rust", "disease_name_ur": "تنے کا سیاہ زنگ", "crop_name_ur": "گندم", "symptoms_en": "Reddish-brown pustules appear on leaves, stems and sheaths. The pustules often merge together as infection spreads. Later in the season they turn dark brown to black.", "symptoms_ur": "پتوں، تنوں اور غلافوں پر سرخی مائل بھورے دانے نمودار ہوتے ہیں۔ انفیکشن پھیلنے کے ساتھ یہ دانے اکثر آپس میں مل جاتے ہیں۔ موسم کے آخر میں یہ گہرے بھورے سے سیاہ ہو جاتے ہیں۔", "diagnosis_en": "Spray Zineb at 2.5 kg/ha or Propioconazole at 0.1 percent. Avoid excess nitrogen fertilizer and grow resistant varieties.", "diagnosis_ur": "زائنیب 2.5 کلوگرام فی ہیکٹر یا پروپیوکونازول 0.1 فیصد کا اسپرے کریں۔ نائٹروجن کھاد کا زیادہ استعمال نہ کریں اور بیماری کے خلاف مزاحم اقسام کاشت کریں۔"}
 
 Field rules:
-- has_disease: true or false, based on what you observe in the image.
+- image_matches_selected_crop: true if the photo plausibly shows <<CROP_NAME>>, false only if you're
+  reasonably confident it's a clearly different common crop. Default to true when unsure. Always include
+  this field first.
+- likely_actual_crop_en / likely_actual_crop_ur: ONLY meaningful if image_matches_selected_crop is false —
+  your best guess at the actual crop, in English and natural Urdu script. If you genuinely can't tell, use
+  "Unclear" / "واضح نہیں". If image_matches_selected_crop is true, leave both as empty strings "".
+- has_disease: true or false, based on what you observe in the image. Always false if
+  image_matches_selected_crop is false.
 - disease_name_en / disease_name_ur: the exact disease name from the reference document, given in both
   English and natural, fluent Urdu (proper Urdu script, not Roman/transliterated Urdu). If has_disease is
   false, use "None - appears healthy" for _en and "کوئی بیماری نہیں - صحت مند" for _ur.
@@ -94,13 +112,13 @@ Field rules:
   is false.
 - crop_name_ur: the natural Urdu word for the crop itself (<<CROP_NAME>>), NOT the disease name — e.g.
   wheat -> گندم, rice -> چاول, cotton -> کپاس, maize -> مکئی, sugarcane -> گنا. Always include this field
-  regardless of has_disease.
+  regardless of has_disease or image_matches_selected_crop.
 - diagnosis_en: 2-3 short sentences with management/treatment steps, taken directly from the reference
   document. Never invent advice not in the document. Empty string if has_disease is false.
 - diagnosis_ur: a natural, fluent Urdu translation of diagnosis_en, same rules as symptoms_ur.
-- If the photo is unclear, or shows something not covered in the reference document, set disease_name_en to
-  "Not covered in reference document" (and a natural Urdu equivalent for disease_name_ur) and briefly
-  explain why in diagnosis_en / diagnosis_ur.
+- If image_matches_selected_crop is true but the photo is unclear, or shows something not covered in the
+  reference document, set disease_name_en to "Not covered in reference document" (and a natural Urdu
+  equivalent for disease_name_ur) and briefly explain why in diagnosis_en / diagnosis_ur.
 '''
 
 
@@ -226,6 +244,41 @@ def gradio_predict(crop_choice, image):
 
     crop_name = result.get('detected_crop', crop_choice)
     crop_name_ur = result.get('crop_name_ur', crop_name)
+
+    if not result.get('image_matches_selected_crop', True):
+        likely_en = (result.get('likely_actual_crop_en') or '').strip()
+        likely_ur = (result.get('likely_actual_crop_ur') or '').strip()
+        if likely_en and likely_en.lower() not in ('', 'unclear'):
+            yield f"""### ⚠️ Wrong Crop Selected?
+
+This photo doesn't look like **{crop_name}** — it looks more like **{likely_en}**.
+
+If **{likely_en}** is in the crop list above, select it and click Submit again. If it's not one of the \
+supported crops, this app may not cover it yet.
+
+---
+
+### ⚠️ غلط فصل منتخب کی گئی؟
+
+یہ تصویر **{crop_name_ur}** کی نہیں لگتی — یہ **{likely_ur or likely_en}** لگتی ہے۔
+
+اگر **{likely_ur or likely_en}** اوپر فہرست میں موجود ہے تو اسے منتخب کریں اور دوبارہ جمع کروائیں۔ اگر یہ \
+معاون فصلوں میں شامل نہیں تو ممکن ہے یہ ایپ ابھی اسے سپورٹ نہ کرتی ہو۔
+"""
+        else:
+            yield f"""### ⚠️ Wrong Crop Selected?
+
+This photo doesn't look like **{crop_name}**. Please double-check you selected the right crop and \
+uploaded the correct photo, then click Submit again.
+
+---
+
+### ⚠️ غلط فصل منتخب کی گئی؟
+
+یہ تصویر **{crop_name_ur}** کی نہیں لگتی۔ براہ کرم درست فصل منتخب کریں اور صحیح تصویر اپلوڈ کریں، پھر \
+دوبارہ جمع کروائیں۔
+"""
+        return
 
     if not result.get('has_disease'):
         yield f"""### ✅ No Disease Detected — {crop_name} Appears Healthy
