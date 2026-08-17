@@ -19,13 +19,19 @@ PDF_CROPS = {
     'Cotton': 'reference_docs/15-17-Diseases-of-Cotton.pdf',
     'Maize': 'reference_docs/10-11-Diseases-of-Maize.pdf',
     'Sugercane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
+    # These 5 share one combined reference file (same source as the others,
+    # gau.edu.bd — one lecture note covering multiple oilseed crops):
+    'Groundnut': 'reference_docs/24-28-Diseases-of-Oil-Seed.txt',
+    'Soybean': 'reference_docs/24-28-Diseases-of-Oil-Seed.txt',
+    'Sesamum': 'reference_docs/24-28-Diseases-of-Oil-Seed.txt',
+    'Safflower': 'reference_docs/24-28-Diseases-of-Oil-Seed.txt',
+    'Sunflower': 'reference_docs/24-28-Diseases-of-Oil-Seed.txt',
 }
 
-# SEARCH_CROPS: no reference PDF available — grounded live via Google Search
-# instead. Add crops here freely; no PDF sourcing required.
+# SEARCH_CROPS: no reference document available — grounded live via Google
+# Search instead. Add crops here freely; no PDF sourcing required.
 SEARCH_CROPS = [
-    'Bajra', 'Jowar', 'Sesamum', 'Turmeric', 'Chilies',
-    'Groundnut', 'Soybean', 'Safflower', 'Sunflower',
+    'Bajra', 'Jowar', 'Turmeric', 'Chilies',
 ]
 
 ALL_CROPS = list(PDF_CROPS.keys()) + SEARCH_CROPS
@@ -50,7 +56,18 @@ def extract_pdf_text(pdf_path):
     return '\n\n'.join(all_text)
 
 
-reference_texts = {name: extract_pdf_text(path) for name, path in PDF_CROPS.items()}
+def load_reference_text(path):
+    """Loads a .pdf (parsed via pdfplumber) or a plain .txt reference file —
+    lets multiple crops share one source file without re-parsing it."""
+    if path.lower().endswith('.txt'):
+        with open(path, 'r', encoding='utf-8') as f:
+            return f.read()
+    return extract_pdf_text(path)
+
+
+_unique_reference_paths = set(PDF_CROPS.values())
+_loaded_reference_texts = {path: load_reference_text(path) for path in _unique_reference_paths}
+reference_texts = {name: _loaded_reference_texts[path] for name, path in PDF_CROPS.items()}
 
 
 # ---------------------------------------------------------------------------
@@ -308,9 +325,8 @@ demo = gr.Interface(
     title='Multi-Crop Disease Screener',
     description=(
         'Upload a photo. Pick your crop from the dropdown for the fastest result, or leave it on '
-        'Auto-detect. Rabi/reference-grounded: Wheat, Rice, Sugercane, Cotton, Maize. '
-        'Kharif (search-grounded): Bajra, Jowar, Sesamum, Turmeric, Chilies, Groundnut, Soybean, '
-        'Safflower, Sunflower.'
+        'Auto-detect. Document-grounded: Wheat, Rice, Sugercane, Cotton, Maize, Groundnut, Soybean, '
+        'Sesamum, Safflower, Sunflower. Search-grounded: Bajra, Jowar, Turmeric, Chilies.'
     ),
 )
 
