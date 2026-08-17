@@ -19,13 +19,14 @@ PDF_CROPS = {
     'Cotton': 'reference_docs/15-17-Diseases-of-Cotton.pdf',
     'Maize': 'reference_docs/10-11-Diseases-of-Maize.pdf',
     'Sugercane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
-    # These 5 share one combined reference file (same source as the others,
-    # gau.edu.bd — one lecture note covering multiple oilseed crops):
-    'Groundnut': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    # Soybean is now the only crop still grounded on the combined oilseed
+    # lecture note (gau.edu.bd). Groundnut, Sesamum, Safflower, and Sunflower
+    # each got their own dedicated reference PDF, so they're split out below.
     'Soybean': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
-    'Sesamum': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
-    'Safflower': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
-    'Sunflower': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    'Groundnut': 'reference_docs/groundnut_disease_diagnostic_guide.pdf',
+    'Sesamum': 'reference_docs/22-12--Diseases-of-Sesamum.pdf',
+    'Safflower': 'reference_docs/24-28-Diseases-of-safflower.pdf',
+    'Sunflower': 'reference_docs/Diseases_of_Sunflower_Guide.pdf',
 }
 
 # SEARCH_CROPS removed — every crop shown in the app now has real PDF
