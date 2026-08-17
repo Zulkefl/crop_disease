@@ -27,6 +27,10 @@ PDF_CROPS = {
     'Sesamum': 'reference_docs/22-12--Diseases-of-Sesamum.pdf',
     'Safflower': 'reference_docs/24-28-Diseases-of-safflower.pdf',
     'Sunflower': 'reference_docs/Diseases_of_Sunflower_Guide.pdf',
+    'Bajra': 'reference_docs/bajra_diseases_field_guide.pdf',
+    'Chili': 'reference_docs/chili_diseases_field_guide.pdf',
+    'Jowar': 'reference_docs/jowar_crop_diseases_guide.pdf',
+    'Turmeric': 'reference_docs/turmeric_diseases_field_guide.pdf',
 }
 
 # SEARCH_CROPS removed — every crop shown in the app now has real PDF
@@ -200,6 +204,10 @@ CROP_NAME_UR = {
     'Sesamum': 'تل',
     'Safflower': 'کسم',
     'Sunflower': 'سورج مکھی',
+    'Bajra': 'باجرہ',
+    'Chili': 'مرچ',
+    'Jowar': 'جوار',
+    'Turmeric': 'ہلدی',
 }
 
 # Dropdown shows "English (Urdu)" labels, but the value passed into
@@ -324,7 +332,7 @@ demo = gr.Interface(
     description=(
         'First pick your crop from the list, then upload a photo, then click Submit. '
         'Supported crops (all document-grounded): Wheat, Rice, Sugercane, Cotton, Maize, '
-        'Groundnut, Soybean, Sesamum, Safflower, Sunflower.'
+        'Groundnut, Soybean, Sesamum, Safflower, Sunflower, Bajra, Chili, Jowar, Turmeric.'
     ),
 )
 
