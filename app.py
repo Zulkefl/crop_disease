@@ -171,18 +171,22 @@ def parse_json_response(raw):
 # ---------------------------------------------------------------------------
 # Step 3 — Crop detection (only used for Auto-detect) + diagnosis
 # ---------------------------------------------------------------------------
-def generate_with_retry(max_retries=2, **kwargs):
+def generate_with_retry(max_retries=3, **kwargs):
     """Wraps client.models.generate_content with short backoff retries on
-    429 (rate limit) errors — smooths over brief traffic spikes instead of
-    failing the user's request on the first hiccup. Does not help once the
-    daily quota is fully exhausted; that still surfaces as an error."""
+    429 (rate limit) and 503 (model temporarily overloaded — Gemini returns
+    this during demand spikes) errors — smooths over brief traffic blips
+    instead of failing the user's request on the first hiccup. Does not
+    help once the daily quota is fully exhausted, or if the model stays
+    overloaded past the last retry; those still surface as an error."""
     delay = 2
     for attempt in range(max_retries + 1):
         try:
             return client.models.generate_content(**kwargs)
         except ClientError as e:
-            is_rate_limit = getattr(e, 'code', None) == 429 or '429' in str(e)
-            if is_rate_limit and attempt < max_retries:
+            code = getattr(e, 'code', None)
+            err_str = str(e)
+            is_retryable = code in (429, 503) or '429' in err_str or '503' in err_str or 'UNAVAILABLE' in err_str
+            if is_retryable and attempt < max_retries:
                 time.sleep(delay)
                 delay *= 2
                 continue
@@ -379,6 +383,18 @@ def format_rate_limited():
         '<div>The service is getting a lot of requests right now. Please wait a minute and try again.</div>'
     )
     ur = urdu_block('<div>زیادہ درخواستوں کی وجہ سے سروس مصروف ہے۔ براہ کرم ایک منٹ انتظار کریں اور دوبارہ کوشش کریں۔</div>')
+    return en, ur
+
+
+def format_model_busy():
+    en = english_block(
+        '<div>The diagnosis model is temporarily overloaded on Google\'s end. Please wait a moment '
+        'and click Submit again.</div>'
+    )
+    ur = urdu_block(
+        '<div>تشخیصی ماڈل عارضی طور پر زیادہ بوجھ کا شکار ہے۔ براہ کرم تھوڑی دیر انتظار کریں اور '
+        'دوبارہ جمع کروائیں۔</div>'
+    )
     return en, ur
 
 
@@ -676,8 +692,14 @@ def gradio_predict(crop_choice, image):
     try:
         result = diagnose_crop_image(image, crop_choice)
     except ClientError as e:
-        if getattr(e, 'code', None) == 429 or '429' in str(e):
+        code = getattr(e, 'code', None)
+        err_str = str(e)
+        if code == 429 or '429' in err_str:
             en, ur = format_rate_limited()
+            yield en, ur, None
+            return
+        if code == 503 or '503' in err_str or 'UNAVAILABLE' in err_str:
+            en, ur = format_model_busy()
             yield en, ur, None
             return
         en, ur = format_generic_error(e)
