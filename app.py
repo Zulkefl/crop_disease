@@ -9,6 +9,10 @@ from google import genai
 from google.genai import types
 from google.genai.errors import ClientError
 
+from fpdf import FPDF
+import arabic_reshaper
+from bidi.algorithm import get_display
+
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
@@ -41,6 +45,12 @@ ALL_CROPS = list(PDF_CROPS.keys())
 MODEL = 'gemini-3.6-flash'  # main diagnosis model (GA multimodal)
 
 client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])  # set as a Space secret, not hardcoded
+
+# Fonts used only for PDF report generation (see build_pdf_report below).
+FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+URDU_FONT_PATH = os.path.join(FONTS_DIR, 'NotoNastaliqUrdu-Regular.ttf')
+REPORTS_DIR = '/tmp/crop_disease_reports'
+os.makedirs(REPORTS_DIR, exist_ok=True)
 
 
 # ---------------------------------------------------------------------------
@@ -270,38 +280,297 @@ h78.747C231.693,100.736,232.77,106.162,232.77,111.694z" />
 </div>
 '''
 
+# Custom styling: pulls in a proper Nastaliq webfont for on-screen Urdu (this
+# is independent from the PDF font — the browser renders this one, fpdf
+# renders its own embedded .ttf) and makes the three equal-size buttons and
+# the RTL result column behave.
+CUSTOM_CSS = '''
+@import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu&display=swap');
+.urdu-block {
+    direction: rtl;
+    text-align: right;
+    font-family: 'Noto Nastaliq Urdu', serif;
+    line-height: 2;
+    font-size: 1.05rem;
+}
+.urdu-block h3 { text-align: right; direction: rtl; margin: 0 0 10px 0; }
+.urdu-block b { font-weight: 700; }
+.action-row .gr-button { flex: 1 1 0; }
+'''
 
+
+def urdu_block(inner_html):
+    """Wraps Urdu HTML content in a right-to-left styled div so wrapped /
+    multi-line text stays right-aligned, the way a native Urdu reader
+    expects — not just Urdu characters sitting in a left-aligned box."""
+    return f'<div class="urdu-block">{inner_html}</div>'
+
+
+# ---------------------------------------------------------------------------
+# Result formatting — split into an English markdown string and an Urdu
+# (RTL) HTML string, so they can be placed in separate columns.
+# ---------------------------------------------------------------------------
+def format_crop_not_selected():
+    en = 'Please select a crop from the list before submitting.'
+    ur = urdu_block('<div>براہ کرم جمع کروانے سے پہلے فہرست سے فصل منتخب کریں۔</div>')
+    return en, ur
+
+
+def format_no_image():
+    en = 'Please upload a photo of the crop.'
+    ur = urdu_block('<div>براہ کرم فصل کی تصویر اپلوڈ کریں۔</div>')
+    return en, ur
+
+
+def format_rate_limited():
+    en = 'The service is getting a lot of requests right now. Please wait a minute and try again.'
+    ur = urdu_block('<div>زیادہ درخواستوں کی وجہ سے سروس مصروف ہے۔ براہ کرم ایک منٹ انتظار کریں اور دوبارہ کوشش کریں۔</div>')
+    return en, ur
+
+
+def format_generic_error(message):
+    en = f'Something went wrong calling the model: {message}'
+    ur = urdu_block('<div>ماڈل سے رابطے میں کچھ خرابی پیش آگئی۔</div>')
+    return en, ur
+
+
+def format_unreadable_result(message):
+    en = f'Could not read a result. {message}'
+    ur = urdu_block('<div>نتیجہ حاصل نہیں ہو سکا۔</div>')
+    return en, ur
+
+
+def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
+    if likely_en and likely_en.lower() not in ('', 'unclear'):
+        en = f'''### ⚠️ Wrong Crop Selected?
+
+This photo doesn't look like **{crop_name}** — it looks more like **{likely_en}**.
+
+If **{likely_en}** is in the crop list above, select it and click Submit again. If it's not one of the \
+supported crops, this app may not cover it yet.'''
+        ur = urdu_block(f'''<h3>⚠️ غلط فصل منتخب کی گئی؟</h3>
+<div>یہ تصویر <b>{crop_name_ur}</b> کی نہیں لگتی — یہ <b>{likely_ur or likely_en}</b> لگتی ہے۔<br><br>
+اگر <b>{likely_ur or likely_en}</b> اوپر فہرست میں موجود ہے تو اسے منتخب کریں اور دوبارہ جمع کروائیں۔ اگر یہ \
+معاون فصلوں میں شامل نہیں تو ممکن ہے یہ ایپ ابھی اسے سپورٹ نہ کرتی ہو۔</div>''')
+    else:
+        en = f'''### ⚠️ Wrong Crop Selected?
+
+This photo doesn't look like **{crop_name}**. Please double-check you selected the right crop and \
+uploaded the correct photo, then click Submit again.'''
+        ur = urdu_block(f'''<h3>⚠️ غلط فصل منتخب کی گئی؟</h3>
+<div>یہ تصویر <b>{crop_name_ur}</b> کی نہیں لگتی۔ براہ کرم درست فصل منتخب کریں اور صحیح تصویر اپلوڈ کریں، پھر \
+دوبارہ جمع کروائیں۔</div>''')
+    return en, ur
+
+
+def format_healthy(crop_name, crop_name_ur):
+    en = f'### ✅ No Disease Detected — {crop_name} Appears Healthy'
+    ur = urdu_block(f'<h3>✅ کوئی بیماری نہیں ملی — {crop_name_ur} صحت مند ہے</h3>')
+    return en, ur
+
+
+def format_disease(result, crop_name, crop_name_ur):
+    disease_en = result.get('disease_name_en', 'Unknown')
+    disease_ur = result.get('disease_name_ur', 'نامعلوم')
+    symptoms_en = result.get('symptoms_en', 'n/a')
+    symptoms_ur = result.get('symptoms_ur', 'دستیاب نہیں')
+    diagnosis_en = result.get('diagnosis_en', 'n/a')
+    diagnosis_ur = result.get('diagnosis_ur', 'دستیاب نہیں')
+
+    en = f'''### ⚠️ {disease_en}
+
+**Detected crop:** {crop_name}
+
+**Symptoms:**
+{symptoms_en}
+
+**Diagnosis:**
+{diagnosis_en}'''
+
+    ur = urdu_block(f'''<h3>⚠️ {disease_ur}</h3>
+<div><b>کاشت شدہ فصل:</b> {crop_name_ur}</div><br>
+<div><b>علامات:</b><br>{symptoms_ur}</div><br>
+<div><b>تشخیص:</b><br>{diagnosis_ur}</div>''')
+    return en, ur
+
+
+# ---------------------------------------------------------------------------
+# PDF report generation (uploaded image + English & Urdu diagnosis)
+# ---------------------------------------------------------------------------
+def shape_urdu_for_pdf(text):
+    """fpdf2 writes text left-to-right glyph-by-glyph, so Arabic-script text
+    needs to be (a) reshaped into its contextual presentation forms and
+    (b) reordered into visual (display) order before handing it to fpdf."""
+    if not text:
+        return ''
+    reshaped = arabic_reshaper.reshape(text)
+    return get_display(reshaped)
+
+
+def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
+    have_urdu_font = os.path.isfile(URDU_FONT_PATH)
+
+    pdf = FPDF(format='A4')
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+
+    if have_urdu_font:
+        pdf.add_font('Urdu', '', URDU_FONT_PATH)
+
+    # --- Header -------------------------------------------------------
+    pdf.set_font('Helvetica', 'B', 18)
+    pdf.set_text_color(30, 30, 30)
+    pdf.cell(0, 12, 'Crop Disease Report', ln=True, align='C')
+
+    pdf.set_font('Helvetica', '', 10)
+    pdf.set_text_color(90, 90, 90)
+    pdf.cell(0, 6, time.strftime('Generated on %Y-%m-%d %H:%M'), ln=True, align='C')
+    pdf.ln(4)
+    pdf.set_draw_color(200, 200, 200)
+    pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
+    pdf.ln(6)
+
+    pdf.set_text_color(20, 20, 20)
+    pdf.set_font('Helvetica', 'B', 12)
+    pdf.cell(0, 8, f'Crop: {crop_choice}', ln=True)
+
+    # --- Uploaded photo -------------------------------------------------
+    img_path = os.path.join(REPORTS_DIR, f'_src_{int(time.time() * 1000)}.jpg')
+    pil_image.convert('RGB').save(img_path, format='JPEG', quality=88)
+    max_img_width = pdf.w - pdf.l_margin - pdf.r_margin
+    img_width = min(max_img_width, 110)
+    x_center = (pdf.w - img_width) / 2
+    pdf.image(img_path, x=x_center, w=img_width)
+    pdf.ln(6)
+    try:
+        os.remove(img_path)
+    except OSError:
+        pass
+
+    pdf.set_draw_color(200, 200, 200)
+    pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
+    pdf.ln(6)
+
+    disease_en = result.get('disease_name_en', 'n/a')
+    disease_ur = result.get('disease_name_ur', '')
+    symptoms_en = result.get('symptoms_en', '')
+    symptoms_ur = result.get('symptoms_ur', '')
+    diagnosis_en = result.get('diagnosis_en', '')
+    diagnosis_ur = result.get('diagnosis_ur', '')
+
+    # --- English section -------------------------------------------------
+    pdf.set_font('Helvetica', 'B', 14)
+    pdf.set_text_color(20, 90, 50)
+    pdf.cell(0, 9, 'English', ln=True)
+
+    pdf.set_font('Helvetica', 'B', 12)
+    pdf.set_text_color(20, 20, 20)
+    pdf.multi_cell(0, 7, f'Diagnosis: {disease_en}')
+    pdf.ln(1)
+
+    if symptoms_en:
+        pdf.set_font('Helvetica', 'B', 11)
+        pdf.cell(0, 6, 'Symptoms:', ln=True)
+        pdf.set_font('Helvetica', '', 10.5)
+        pdf.multi_cell(0, 6, symptoms_en)
+        pdf.ln(1)
+
+    if diagnosis_en:
+        pdf.set_font('Helvetica', 'B', 11)
+        pdf.cell(0, 6, 'Management:', ln=True)
+        pdf.set_font('Helvetica', '', 10.5)
+        pdf.multi_cell(0, 6, diagnosis_en)
+
+    pdf.ln(4)
+    pdf.set_draw_color(200, 200, 200)
+    pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
+    pdf.ln(6)
+
+    # --- Urdu section (right-aligned) -------------------------------------
+    pdf.set_font('Helvetica', 'B', 14)
+    pdf.set_text_color(20, 90, 50)
+    pdf.cell(0, 9, 'Urdu', ln=True, align='R')
+
+    if have_urdu_font:
+        pdf.set_font('Urdu', '', 13)
+        pdf.set_text_color(20, 20, 20)
+        pdf.multi_cell(0, 9, shape_urdu_for_pdf(f'بیماری: {disease_ur}'), align='R')
+        pdf.ln(1)
+
+        if symptoms_ur:
+            pdf.set_font('Urdu', '', 12)
+            pdf.multi_cell(0, 8, shape_urdu_for_pdf(f'علامات: {symptoms_ur}'), align='R')
+            pdf.ln(1)
+
+        if diagnosis_ur:
+            pdf.set_font('Urdu', '', 12)
+            pdf.multi_cell(0, 8, shape_urdu_for_pdf(f'تشخیص: {diagnosis_ur}'), align='R')
+    else:
+        pdf.set_font('Helvetica', 'I', 9.5)
+        pdf.set_text_color(150, 40, 40)
+        pdf.multi_cell(
+            0, 6,
+            'Urdu font not found (expected fonts/NotoNastaliqUrdu-Regular.ttf in the app repo) — '
+            'Urdu text was left out of this PDF. Add the font file to enable it.'
+        )
+
+    out_path = os.path.join(REPORTS_DIR, f'crop_report_{int(time.time())}.pdf')
+    pdf.output(out_path)
+    return out_path
+
+
+def on_download_click(state):
+    if not state or not state.get('result') or not state.get('image'):
+        gr.Warning('Please diagnose a photo first, then download the report.')
+        return None
+    try:
+        pdf_path = build_pdf_report(
+            state['result'], state['image'], state['crop_choice'], state['crop_name_ur']
+        )
+    except Exception as e:
+        gr.Warning(f'Could not build the PDF report: {e}')
+        return None
+    return pdf_path
+
+
+# ---------------------------------------------------------------------------
+# Main prediction handler
+# ---------------------------------------------------------------------------
 def gradio_predict(crop_choice, image):
     if crop_choice not in ALL_CROPS:
-        yield '', ('Please select a crop from the list before submitting.\n\n'
-                   'براہ کرم جمع کروانے سے پہلے فہرست سے فصل منتخب کریں۔')
+        en, ur = format_crop_not_selected()
+        yield '', en, ur, None, None
         return
 
     if image is None:
-        yield '', 'Please upload a photo of the crop.'
+        en, ur = format_no_image()
+        yield '', en, ur, None, None
         return
 
     # Show the loader animation and clear any previous result the instant
     # Submit is clicked — the model call below takes 10-20s, so without this
-    # the user has no confirmation the click registered.
-    yield LOADER_HTML, ''
+    # the user has no confirmation the click registered. Also clear any
+    # stale download so an old report can't be mistaken for the new photo.
+    yield LOADER_HTML, '', '', None, None
 
     try:
         result = diagnose_crop_image(image, crop_choice)
     except ClientError as e:
         if getattr(e, 'code', None) == 429 or '429' in str(e):
-            yield '', ('The service is getting a lot of requests right now. '
-                       'Please wait a minute and try again.\n\n'
-                       'زیادہ درخواستوں کی وجہ سے سروس مصروف ہے۔ براہ کرم ایک منٹ انتظار کریں اور دوبارہ کوشش کریں۔')
+            en, ur = format_rate_limited()
+            yield '', en, ur, None, None
             return
-        yield '', f'Something went wrong calling the model: {e}'
+        en, ur = format_generic_error(e)
+        yield '', en, ur, None, None
         return
     except Exception as e:
-        yield '', f'Something went wrong calling the model: {e}'
+        en, ur = format_generic_error(e)
+        yield '', en, ur, None, None
         return
 
     if 'error' in result:
-        yield '', f"Could not read a result. {result['error']}"
+        en, ur = format_unreadable_result(result['error'])
+        yield '', en, ur, None, None
         return
 
     crop_name = result.get('detected_crop', crop_choice)
@@ -310,71 +579,22 @@ def gradio_predict(crop_choice, image):
     if not result.get('image_matches_selected_crop', True):
         likely_en = (result.get('likely_actual_crop_en') or '').strip()
         likely_ur = (result.get('likely_actual_crop_ur') or '').strip()
-        if likely_en and likely_en.lower() not in ('', 'unclear'):
-            yield '', f"""### ⚠️ Wrong Crop Selected?
-
-This photo doesn't look like **{crop_name}** — it looks more like **{likely_en}**.
-
-If **{likely_en}** is in the crop list above, select it and click Submit again. If it's not one of the \
-supported crops, this app may not cover it yet.
-
----
-
-### ⚠️ غلط فصل منتخب کی گئی؟
-
-یہ تصویر **{crop_name_ur}** کی نہیں لگتی — یہ **{likely_ur or likely_en}** لگتی ہے۔
-
-اگر **{likely_ur or likely_en}** اوپر فہرست میں موجود ہے تو اسے منتخب کریں اور دوبارہ جمع کروائیں۔ اگر یہ \
-معاون فصلوں میں شامل نہیں تو ممکن ہے یہ ایپ ابھی اسے سپورٹ نہ کرتی ہو۔
-"""
-        else:
-            yield '', f"""### ⚠️ Wrong Crop Selected?
-
-This photo doesn't look like **{crop_name}**. Please double-check you selected the right crop and \
-uploaded the correct photo, then click Submit again.
-
----
-
-### ⚠️ غلط فصل منتخب کی گئی؟
-
-یہ تصویر **{crop_name_ur}** کی نہیں لگتی۔ براہ کرم درست فصل منتخب کریں اور صحیح تصویر اپلوڈ کریں، پھر \
-دوبارہ جمع کروائیں۔
-"""
+        en, ur = format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur)
+        yield '', en, ur, None, None
         return
 
     if not result.get('has_disease'):
-        yield '', f"""### ✅ No Disease Detected — {crop_name} Appears Healthy
-
-### ✅ کوئی بیماری نہیں ملی — {crop_name_ur} صحت مند ہے
-"""
+        en, ur = format_healthy(crop_name, crop_name_ur)
+        state = {'result': result, 'image': image, 'crop_choice': crop_choice, 'crop_name_ur': crop_name_ur}
+        yield '', en, ur, state, None
         return
 
-    yield '', f"""### ⚠️ {result.get('disease_name_en', 'Unknown')}
-
-**Detected crop:** {crop_name}
-
-**Symptoms:**
-{result.get('symptoms_en', 'n/a')}
-
-**Diagnosis:**
-{result.get('diagnosis_en', 'n/a')}
-
----
-
-### ⚠️ {result.get('disease_name_ur', 'نامعلوم')}
-
-**کاشت شدہ فصل:** {crop_name_ur}
-
-**علامات:**
-{result.get('symptoms_ur', 'دستیاب نہیں')}
-
-**تشخیص:**
-{result.get('diagnosis_ur', 'دستیاب نہیں')}
-"""
+    en, ur = format_disease(result, crop_name, crop_name_ur)
+    state = {'result': result, 'image': image, 'crop_choice': crop_choice, 'crop_name_ur': crop_name_ur}
+    yield '', en, ur, state, None
 
 
-
-with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
+with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False, css=CUSTOM_CSS) as demo:
     gr.Markdown('# Multi-Crop Disease Screener')
     gr.Markdown(
         'First pick your crop from the list, then upload a photo, then click Submit. '
@@ -383,21 +603,40 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
     )
     crop_dropdown = gr.Dropdown(choices=CROP_CHOICES, value=None,
                                  label='Step 1: Select your crop (required) — اپنی فصل منتخب کریں')
-    image_input = gr.Image(type='pil', label='Step 2: Upload a photo of the crop — فصل کی تصویر اپلوڈ کریں')
-    submit_btn = gr.Button('Submit', variant='primary')
-    clear_btn = gr.Button('Clear')
+
+    with gr.Row(equal_height=True):
+        with gr.Column(scale=1, min_width=220):
+            result_en = gr.Markdown(value='', label='Result (English)')
+        with gr.Column(scale=1, min_width=280):
+            image_input = gr.Image(type='pil', label='Step 2: Upload a photo of the crop — فصل کی تصویر اپلوڈ کریں')
+        with gr.Column(scale=1, min_width=220):
+            result_ur = gr.HTML(value='')
+
     loader_html = gr.HTML()
-    result_output = gr.Markdown(label='Result')
+
+    with gr.Row(elem_classes='action-row'):
+        submit_btn = gr.Button('Submit', variant='primary', size='lg')
+        clear_btn = gr.Button('Clear', size='lg')
+        download_btn = gr.Button('⬇️ Download PDF Report', size='lg')
+
+    download_file = gr.File(label='Your report', visible=True)
+
+    result_state = gr.State(None)
 
     submit_btn.click(
         fn=gradio_predict,
         inputs=[crop_dropdown, image_input],
-        outputs=[loader_html, result_output],
+        outputs=[loader_html, result_en, result_ur, result_state, download_file],
+    )
+    download_btn.click(
+        fn=on_download_click,
+        inputs=[result_state],
+        outputs=[download_file],
     )
     clear_btn.click(
-        fn=lambda: (None, None, '', ''),
+        fn=lambda: (None, None, '', '', '', None, None),
         inputs=[],
-        outputs=[crop_dropdown, image_input, loader_html, result_output],
+        outputs=[crop_dropdown, image_input, loader_html, result_en, result_ur, result_state, download_file],
     )
 
 if __name__ == '__main__':
