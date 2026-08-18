@@ -2,6 +2,7 @@ import os
 import json
 import re
 import time
+import uuid
 
 import pdfplumber
 import gradio as gr
@@ -443,13 +444,51 @@ def format_disease(result, crop_name, crop_name_ur):
 # PDF report generation (uploaded image + English & Urdu diagnosis)
 # ---------------------------------------------------------------------------
 def shape_urdu_for_pdf(text):
-    """fpdf2 writes text left-to-right glyph-by-glyph, so Arabic-script text
-    needs to be (a) reshaped into its contextual presentation forms and
-    (b) reordered into visual (display) order before handing it to fpdf."""
+    """Fallback only, used when the real HarfBuzz shaping engine isn't
+    available (see _enable_urdu_shaping below). This manual reshape/bidi
+    approach maps Urdu text onto Arabic presentation-form codepoints, but
+    Nastaliq fonts rely heavily on OpenType ligature substitution rather
+    than those codepoints being present directly in the font's cmap — so
+    with this fallback most Nastaliq glyphs come out missing/blank. It's
+    kept only so the PDF still generates instead of crashing."""
     if not text:
         return ''
     reshaped = arabic_reshaper.reshape(text)
     return get_display(reshaped)
+
+
+def _enable_urdu_shaping(pdf):
+    """Turns on fpdf2's real (HarfBuzz-based) text shaping engine for the
+    Urdu/Nastaliq section, so the font's own ligature and joining rules are
+    used — the same rendering path a browser uses, which is why the Urdu
+    text already looks correct on the web page but not in the PDF. Requires
+    the `uharfbuzz` package (add it to requirements.txt); if it isn't
+    installed this quietly returns False so the caller can fall back to the
+    older manual-reshaping method instead of crashing the report."""
+    try:
+        pdf.set_text_shaping(use_shaping_engine=True, direction='rtl', script='arab', language='urd')
+        return True
+    except Exception:
+        return False
+
+
+def urdu_text_for_pdf(text, shaping_enabled):
+    """Returns text ready to hand to fpdf's multi_cell for the Urdu section.
+    With the HarfBuzz shaping engine enabled, fpdf2 handles reshaping and
+    bidi reordering itself, so the raw logical-order string is correct.
+    Without it, fall back to the manual reshape/bidi pass."""
+    if shaping_enabled:
+        return text
+    return shape_urdu_for_pdf(text)
+
+
+def _slugify_for_filename(text, max_len=60):
+    """Turns a crop/disease name into a filesystem- and browser-safe chunk
+    for the downloaded PDF's filename, e.g. 'Stem/black rust' -> 'Stem_black_rust'."""
+    text = (text or '').strip()
+    text = re.sub(r'[^\w\s-]', '', text, flags=re.UNICODE)
+    text = re.sub(r'[\s-]+', '_', text).strip('_')
+    return text[:max_len] or 'report'
 
 
 def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
@@ -550,19 +589,31 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
     pdf.cell(0, 9, 'Urdu', ln=True, align='R')
 
     if have_urdu_font:
+        shaping_enabled = _enable_urdu_shaping(pdf)
+
         pdf.set_font('Urdu', '', 13)
         pdf.set_text_color(20, 20, 20)
-        pdf.multi_cell(0, 9, shape_urdu_for_pdf(f'بیماری: {disease_ur}'), align='R')
+        pdf.multi_cell(0, 9, urdu_text_for_pdf(f'بیماری: {disease_ur}', shaping_enabled), align='R')
         pdf.ln(1)
 
         if symptoms_ur:
             pdf.set_font('Urdu', '', 12)
-            pdf.multi_cell(0, 8, shape_urdu_for_pdf(f'علامات: {symptoms_ur}'), align='R')
+            pdf.multi_cell(0, 8, urdu_text_for_pdf(f'علامات: {symptoms_ur}', shaping_enabled), align='R')
             pdf.ln(1)
 
         if diagnosis_ur:
             pdf.set_font('Urdu', '', 12)
-            pdf.multi_cell(0, 8, shape_urdu_for_pdf(f'تشخیص: {diagnosis_ur}'), align='R')
+            pdf.multi_cell(0, 8, urdu_text_for_pdf(f'تشخیص: {diagnosis_ur}', shaping_enabled), align='R')
+
+        if not shaping_enabled:
+            pdf.ln(2)
+            pdf.set_font(en_font, 'I', 8.5)
+            pdf.set_text_color(150, 40, 40)
+            pdf.multi_cell(
+                0, 5,
+                "Note: install 'uharfbuzz' (pip install uharfbuzz, or add it to requirements.txt) "
+                'for correctly-shaped Nastaliq text above.'
+            )
     else:
         pdf.set_font(en_font, 'I', 9.5)
         pdf.set_text_color(150, 40, 40)
@@ -572,67 +623,74 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
             'Urdu text was left out of this PDF. Add the font file to enable it.'
         )
 
-    out_path = os.path.join(REPORTS_DIR, f'crop_report_{int(time.time())}.pdf')
+    # Report filename is the crop + disease name (not a bare timestamp), so
+    # the file a farmer downloads is self-explanatory, e.g.
+    # "Groundnut_Early_Leaf_Spot.pdf". The timestamp+uuid instead lives in an
+    # invisible parent directory purely to keep concurrent reports from
+    # colliding on disk.
+    report_dir = os.path.join(REPORTS_DIR, f'{int(time.time() * 1000)}_{uuid.uuid4().hex[:6]}')
+    os.makedirs(report_dir, exist_ok=True)
+    crop_slug = _slugify_for_filename(crop_choice)
+    disease_slug = _slugify_for_filename(disease_en)
+    out_path = os.path.join(report_dir, f'{crop_slug}_{disease_slug}.pdf')
     pdf.output(out_path)
     return out_path
 
 
 def on_download_click(state):
+    # download_btn is a gr.DownloadButton: whatever path we return here is
+    # sent straight to the browser as a download the moment this click
+    # handler resolves — no separate "Your report" row to click through.
     if not state or not state.get('result') or not state.get('image'):
         gr.Warning('Please diagnose a photo first, then download the report.')
-        return gr.update(value=None, visible=False)
+        return gr.update(value=None)
     try:
         pdf_path = build_pdf_report(
             state['result'], state['image'], state['crop_choice'], state['crop_name_ur']
         )
     except Exception as e:
         gr.Warning(f'Could not build the PDF report: {e}')
-        return gr.update(value=None, visible=False)
-    return gr.update(value=pdf_path, visible=True)
+        return gr.update(value=None)
+    return gr.update(value=pdf_path)
 
 
 # ---------------------------------------------------------------------------
 # Main prediction handler
 # ---------------------------------------------------------------------------
 def gradio_predict(crop_choice, image):
-    # Hide the "Your report" box on every fresh run — it should only reappear
-    # once the user explicitly clicks Download PDF Report for this result,
-    # never sit there empty as a leftover from a previous photo.
-    hide_download = gr.update(value=None, visible=False)
-
     if crop_choice not in ALL_CROPS:
         en, ur = format_crop_not_selected()
-        yield en, ur, None, hide_download
+        yield en, ur, None
         return
 
     if image is None:
         en, ur = format_no_image()
-        yield en, ur, None, hide_download
+        yield en, ur, None
         return
 
     # Show the loader animation on BOTH sides the instant Submit is clicked —
     # the model call below takes 10-20s, so without this the user has no
     # confirmation the click registered.
-    yield LOADER_HTML, LOADER_HTML, None, hide_download
+    yield LOADER_HTML, LOADER_HTML, None
 
     try:
         result = diagnose_crop_image(image, crop_choice)
     except ClientError as e:
         if getattr(e, 'code', None) == 429 or '429' in str(e):
             en, ur = format_rate_limited()
-            yield en, ur, None, hide_download
+            yield en, ur, None
             return
         en, ur = format_generic_error(e)
-        yield en, ur, None, hide_download
+        yield en, ur, None
         return
     except Exception as e:
         en, ur = format_generic_error(e)
-        yield en, ur, None, hide_download
+        yield en, ur, None
         return
 
     if 'error' in result:
         en, ur = format_unreadable_result(result['error'])
-        yield en, ur, None, hide_download
+        yield en, ur, None
         return
 
     crop_name = result.get('detected_crop', crop_choice)
@@ -642,18 +700,18 @@ def gradio_predict(crop_choice, image):
         likely_en = (result.get('likely_actual_crop_en') or '').strip()
         likely_ur = (result.get('likely_actual_crop_ur') or '').strip()
         en, ur = format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur)
-        yield en, ur, None, hide_download
+        yield en, ur, None
         return
 
     if not result.get('has_disease'):
         en, ur = format_healthy(crop_name, crop_name_ur)
         state = {'result': result, 'image': image, 'crop_choice': crop_choice, 'crop_name_ur': crop_name_ur}
-        yield en, ur, state, hide_download
+        yield en, ur, state
         return
 
     en, ur = format_disease(result, crop_name, crop_name_ur)
     state = {'result': result, 'image': image, 'crop_choice': crop_choice, 'crop_name_ur': crop_name_ur}
-    yield en, ur, state, hide_download
+    yield en, ur, state
 
 
 with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
@@ -678,26 +736,28 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
     with gr.Row(elem_classes='action-row'):
         submit_btn = gr.Button('Submit', variant='primary', size='lg')
         clear_btn = gr.Button('Clear', size='lg')
-        download_btn = gr.Button('⬇️ Download PDF Report', size='lg')
-
-    download_file = gr.File(label='Your report', visible=False)
+        # DownloadButton (not a plain Button + gr.File row): clicking it runs
+        # on_download_click, and as soon as that returns a file path the
+        # browser downloads it immediately — no separate "Your report" line
+        # to click through afterwards.
+        download_btn = gr.DownloadButton('⬇️ Download PDF Report', size='lg')
 
     result_state = gr.State(None)
 
     submit_btn.click(
         fn=gradio_predict,
         inputs=[crop_dropdown, image_input],
-        outputs=[result_en, result_ur, result_state, download_file],
+        outputs=[result_en, result_ur, result_state],
     )
     download_btn.click(
         fn=on_download_click,
         inputs=[result_state],
-        outputs=[download_file],
+        outputs=[download_btn],
     )
     clear_btn.click(
-        fn=lambda: (None, None, '', '', None, gr.update(value=None, visible=False)),
+        fn=lambda: (None, None, '', '', None, gr.update(value=None)),
         inputs=[],
-        outputs=[crop_dropdown, image_input, result_en, result_ur, result_state, download_file],
+        outputs=[crop_dropdown, image_input, result_en, result_ur, result_state, download_btn],
     )
 
 if __name__ == '__main__':
