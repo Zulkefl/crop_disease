@@ -3,3 +3,6 @@ google-genai
 pdfplumber
 pillow
 spaces
+fpdf2
+arabic-reshaper
+python-bidi
