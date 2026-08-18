@@ -40,3 +40,4 @@ reference_docs/7-9-Diseases-of-Wheat.pdf filter=lfs diff=lfs merge=lfs -text
 reference_docs/18-21-Diseases-of-Sugarcane.pdf filter=lfs diff=lfs merge=lfs -text
 reference_docs/24-28-Diseases-of-Oil-Seed.pdf filter=lfs diff=lfs merge=lfs -text
 reference_docs/22-12--Diseases-of-Sesamum.pdf filter=lfs diff=lfs merge=lfs -text
+fonts/NotoNastaliqUrdu-Regular.ttf filter=lfs diff=lfs merge=lfs -text
