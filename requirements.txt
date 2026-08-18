@@ -5,4 +5,5 @@ pillow
 spaces
 fpdf2
 arabic-reshaper
+uharfbuzz
 python-bidi
