@@ -49,6 +49,9 @@ client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])  # set as a Space se
 # Fonts used only for PDF report generation (see build_pdf_report below).
 FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 URDU_FONT_PATH = os.path.join(FONTS_DIR, 'NotoNastaliqUrdu-Regular.ttf')
+BASKERVILLE_REGULAR_PATH = os.path.join(FONTS_DIR, 'LibreBaskerville-Regular.ttf')
+BASKERVILLE_BOLD_PATH = os.path.join(FONTS_DIR, 'LibreBaskerville-Bold.ttf')
+BASKERVILLE_ITALIC_PATH = os.path.join(FONTS_DIR, 'LibreBaskerville-Italic.ttf')
 REPORTS_DIR = '/tmp/crop_disease_reports'
 os.makedirs(REPORTS_DIR, exist_ok=True)
 
@@ -282,10 +285,26 @@ h78.747C231.693,100.736,232.77,106.162,232.77,111.694z" />
 
 # Custom styling: pulls in a proper Nastaliq webfont for on-screen Urdu (this
 # is independent from the PDF font — the browser renders this one, fpdf
-# renders its own embedded .ttf) and makes the three equal-size buttons and
-# the RTL result column behave.
+# renders its own embedded .ttf) and Libre Baskerville for the English side,
+# and makes the three equal-size buttons and the RTL result column behave.
 CUSTOM_CSS = '''
 @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
+
+/* Libre Baskerville across the English-facing UI — title, description,
+   step labels, buttons, and the English result column. The Urdu column
+   below keeps its own Nastaliq font and is deliberately excluded. */
+.gradio-container,
+.gradio-container h1,
+.gradio-container h2,
+.gradio-container p,
+.gradio-container label,
+.gradio-container button,
+.gradio-container input,
+.gradio-container select {
+    font-family: 'Libre Baskerville', Georgia, serif;
+}
+
 .urdu-block {
     direction: rtl;
     text-align: right;
@@ -295,7 +314,44 @@ CUSTOM_CSS = '''
 }
 .urdu-block h3 { text-align: right; direction: rtl; margin: 0 0 10px 0; }
 .urdu-block b { font-weight: 700; }
+.en-block {
+    direction: ltr;
+    text-align: left;
+    line-height: 1.7;
+    font-size: 1.02rem;
+    font-family: 'Libre Baskerville', Georgia, serif;
+}
+.en-block h3 { margin: 0 0 10px 0; font-family: 'Libre Baskerville', Georgia, serif; }
+.en-block b { font-weight: 700; }
 .action-row .gr-button { flex: 1 1 0; }
+
+/* No-scroll layout: every result/photo box grows to fit its own content
+   instead of clipping it behind an internal scrollbar. The page itself can
+   still scroll normally — this only stops the little boxes from scrolling
+   independently and hiding part of the output from view. */
+.no-scroll-box,
+.no-scroll-box > div,
+.no-scroll-box .wrap,
+.no-scroll-box .prose {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+}
+#crop-image-box,
+#crop-image-box > div,
+#crop-image-box .image-container,
+#crop-image-box .image-frame {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+}
+#crop-image-box img {
+    height: auto !important;
+    max-height: 480px !important;
+    width: auto !important;
+    object-fit: contain !important;
+}
 '''
 
 
@@ -306,57 +362,63 @@ def urdu_block(inner_html):
     return f'<div class="urdu-block">{inner_html}</div>'
 
 
+def english_block(inner_html):
+    """Wraps English HTML content in a plain left-to-right styled div —
+    mirrors urdu_block so both sides are the same component type (gr.HTML)
+    and can both show the loading animation while a request is in flight."""
+    return f'<div class="en-block">{inner_html}</div>'
+
+
 # ---------------------------------------------------------------------------
-# Result formatting — split into an English markdown string and an Urdu
-# (RTL) HTML string, so they can be placed in separate columns.
+# Result formatting — an English HTML string and an Urdu (RTL) HTML string,
+# so they can be placed side by side, both able to show the loader too.
 # ---------------------------------------------------------------------------
 def format_crop_not_selected():
-    en = 'Please select a crop from the list before submitting.'
+    en = english_block('<div>Please select a crop from the list before submitting.</div>')
     ur = urdu_block('<div>براہ کرم جمع کروانے سے پہلے فہرست سے فصل منتخب کریں۔</div>')
     return en, ur
 
 
 def format_no_image():
-    en = 'Please upload a photo of the crop.'
+    en = english_block('<div>Please upload a photo of the crop.</div>')
     ur = urdu_block('<div>براہ کرم فصل کی تصویر اپلوڈ کریں۔</div>')
     return en, ur
 
 
 def format_rate_limited():
-    en = 'The service is getting a lot of requests right now. Please wait a minute and try again.'
+    en = english_block(
+        '<div>The service is getting a lot of requests right now. Please wait a minute and try again.</div>'
+    )
     ur = urdu_block('<div>زیادہ درخواستوں کی وجہ سے سروس مصروف ہے۔ براہ کرم ایک منٹ انتظار کریں اور دوبارہ کوشش کریں۔</div>')
     return en, ur
 
 
 def format_generic_error(message):
-    en = f'Something went wrong calling the model: {message}'
+    en = english_block(f'<div>Something went wrong calling the model: {message}</div>')
     ur = urdu_block('<div>ماڈل سے رابطے میں کچھ خرابی پیش آگئی۔</div>')
     return en, ur
 
 
 def format_unreadable_result(message):
-    en = f'Could not read a result. {message}'
+    en = english_block(f'<div>Could not read a result. {message}</div>')
     ur = urdu_block('<div>نتیجہ حاصل نہیں ہو سکا۔</div>')
     return en, ur
 
 
 def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
     if likely_en and likely_en.lower() not in ('', 'unclear'):
-        en = f'''### ⚠️ Wrong Crop Selected?
-
-This photo doesn't look like **{crop_name}** — it looks more like **{likely_en}**.
-
-If **{likely_en}** is in the crop list above, select it and click Submit again. If it's not one of the \
-supported crops, this app may not cover it yet.'''
+        en = english_block(f'''<h3>⚠️ Wrong Crop Selected?</h3>
+<div>This photo doesn't look like <b>{crop_name}</b> — it looks more like <b>{likely_en}</b>.<br><br>
+If <b>{likely_en}</b> is in the crop list above, select it and click Submit again. If it's not one of \
+the supported crops, this app may not cover it yet.</div>''')
         ur = urdu_block(f'''<h3>⚠️ غلط فصل منتخب کی گئی؟</h3>
 <div>یہ تصویر <b>{crop_name_ur}</b> کی نہیں لگتی — یہ <b>{likely_ur or likely_en}</b> لگتی ہے۔<br><br>
 اگر <b>{likely_ur or likely_en}</b> اوپر فہرست میں موجود ہے تو اسے منتخب کریں اور دوبارہ جمع کروائیں۔ اگر یہ \
 معاون فصلوں میں شامل نہیں تو ممکن ہے یہ ایپ ابھی اسے سپورٹ نہ کرتی ہو۔</div>''')
     else:
-        en = f'''### ⚠️ Wrong Crop Selected?
-
-This photo doesn't look like **{crop_name}**. Please double-check you selected the right crop and \
-uploaded the correct photo, then click Submit again.'''
+        en = english_block(f'''<h3>⚠️ Wrong Crop Selected?</h3>
+<div>This photo doesn't look like <b>{crop_name}</b>. Please double-check you selected the right crop \
+and uploaded the correct photo, then click Submit again.</div>''')
         ur = urdu_block(f'''<h3>⚠️ غلط فصل منتخب کی گئی؟</h3>
 <div>یہ تصویر <b>{crop_name_ur}</b> کی نہیں لگتی۔ براہ کرم درست فصل منتخب کریں اور صحیح تصویر اپلوڈ کریں، پھر \
 دوبارہ جمع کروائیں۔</div>''')
@@ -364,7 +426,7 @@ uploaded the correct photo, then click Submit again.'''
 
 
 def format_healthy(crop_name, crop_name_ur):
-    en = f'### ✅ No Disease Detected — {crop_name} Appears Healthy'
+    en = english_block(f'<h3>✅ No Disease Detected — {crop_name} Appears Healthy</h3>')
     ur = urdu_block(f'<h3>✅ کوئی بیماری نہیں ملی — {crop_name_ur} صحت مند ہے</h3>')
     return en, ur
 
@@ -377,15 +439,10 @@ def format_disease(result, crop_name, crop_name_ur):
     diagnosis_en = result.get('diagnosis_en', 'n/a')
     diagnosis_ur = result.get('diagnosis_ur', 'دستیاب نہیں')
 
-    en = f'''### ⚠️ {disease_en}
-
-**Detected crop:** {crop_name}
-
-**Symptoms:**
-{symptoms_en}
-
-**Diagnosis:**
-{diagnosis_en}'''
+    en = english_block(f'''<h3>⚠️ {disease_en}</h3>
+<div><b>Detected crop:</b> {crop_name}</div><br>
+<div><b>Symptoms:</b><br>{symptoms_en}</div><br>
+<div><b>Diagnosis:</b><br>{diagnosis_en}</div>''')
 
     ur = urdu_block(f'''<h3>⚠️ {disease_ur}</h3>
 <div><b>کاشت شدہ فصل:</b> {crop_name_ur}</div><br>
@@ -409,6 +466,15 @@ def shape_urdu_for_pdf(text):
 
 def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
     have_urdu_font = os.path.isfile(URDU_FONT_PATH)
+    have_baskerville = (
+        os.path.isfile(BASKERVILLE_REGULAR_PATH)
+        and os.path.isfile(BASKERVILLE_BOLD_PATH)
+        and os.path.isfile(BASKERVILLE_ITALIC_PATH)
+    )
+    # English font family for the PDF: Libre Baskerville if the three
+    # weights are bundled in fonts/, otherwise fall back to fpdf2's built-in
+    # Helvetica so the report still generates cleanly either way.
+    en_font = 'Baskerville' if have_baskerville else 'Helvetica'
 
     pdf = FPDF(format='A4')
     pdf.set_auto_page_break(auto=True, margin=15)
@@ -416,13 +482,17 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
 
     if have_urdu_font:
         pdf.add_font('Urdu', '', URDU_FONT_PATH)
+    if have_baskerville:
+        pdf.add_font('Baskerville', '', BASKERVILLE_REGULAR_PATH)
+        pdf.add_font('Baskerville', 'B', BASKERVILLE_BOLD_PATH)
+        pdf.add_font('Baskerville', 'I', BASKERVILLE_ITALIC_PATH)
 
     # --- Header -------------------------------------------------------
-    pdf.set_font('Helvetica', 'B', 18)
+    pdf.set_font(en_font, 'B', 18)
     pdf.set_text_color(30, 30, 30)
     pdf.cell(0, 12, 'Crop Disease Report', ln=True, align='C')
 
-    pdf.set_font('Helvetica', '', 10)
+    pdf.set_font(en_font, '', 10)
     pdf.set_text_color(90, 90, 90)
     pdf.cell(0, 6, time.strftime('Generated on %Y-%m-%d %H:%M'), ln=True, align='C')
     pdf.ln(4)
@@ -431,7 +501,7 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
     pdf.ln(6)
 
     pdf.set_text_color(20, 20, 20)
-    pdf.set_font('Helvetica', 'B', 12)
+    pdf.set_font(en_font, 'B', 12)
     pdf.cell(0, 8, f'Crop: {crop_choice}', ln=True)
 
     # --- Uploaded photo -------------------------------------------------
@@ -459,26 +529,26 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
     diagnosis_ur = result.get('diagnosis_ur', '')
 
     # --- English section -------------------------------------------------
-    pdf.set_font('Helvetica', 'B', 14)
+    pdf.set_font(en_font, 'B', 14)
     pdf.set_text_color(20, 90, 50)
     pdf.cell(0, 9, 'English', ln=True)
 
-    pdf.set_font('Helvetica', 'B', 12)
+    pdf.set_font(en_font, 'B', 12)
     pdf.set_text_color(20, 20, 20)
     pdf.multi_cell(0, 7, f'Diagnosis: {disease_en}')
     pdf.ln(1)
 
     if symptoms_en:
-        pdf.set_font('Helvetica', 'B', 11)
+        pdf.set_font(en_font, 'B', 11)
         pdf.cell(0, 6, 'Symptoms:', ln=True)
-        pdf.set_font('Helvetica', '', 10.5)
+        pdf.set_font(en_font, '', 10.5)
         pdf.multi_cell(0, 6, symptoms_en)
         pdf.ln(1)
 
     if diagnosis_en:
-        pdf.set_font('Helvetica', 'B', 11)
+        pdf.set_font(en_font, 'B', 11)
         pdf.cell(0, 6, 'Management:', ln=True)
-        pdf.set_font('Helvetica', '', 10.5)
+        pdf.set_font(en_font, '', 10.5)
         pdf.multi_cell(0, 6, diagnosis_en)
 
     pdf.ln(4)
@@ -487,7 +557,7 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
     pdf.ln(6)
 
     # --- Urdu section (right-aligned) -------------------------------------
-    pdf.set_font('Helvetica', 'B', 14)
+    pdf.set_font(en_font, 'B', 14)
     pdf.set_text_color(20, 90, 50)
     pdf.cell(0, 9, 'Urdu', ln=True, align='R')
 
@@ -506,7 +576,7 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
             pdf.set_font('Urdu', '', 12)
             pdf.multi_cell(0, 8, shape_urdu_for_pdf(f'تشخیص: {diagnosis_ur}'), align='R')
     else:
-        pdf.set_font('Helvetica', 'I', 9.5)
+        pdf.set_font(en_font, 'I', 9.5)
         pdf.set_text_color(150, 40, 40)
         pdf.multi_cell(
             0, 6,
@@ -539,38 +609,38 @@ def on_download_click(state):
 def gradio_predict(crop_choice, image):
     if crop_choice not in ALL_CROPS:
         en, ur = format_crop_not_selected()
-        yield '', en, ur, None, None
+        yield en, ur, None, None
         return
 
     if image is None:
         en, ur = format_no_image()
-        yield '', en, ur, None, None
+        yield en, ur, None, None
         return
 
-    # Show the loader animation and clear any previous result the instant
-    # Submit is clicked — the model call below takes 10-20s, so without this
-    # the user has no confirmation the click registered. Also clear any
-    # stale download so an old report can't be mistaken for the new photo.
-    yield LOADER_HTML, '', '', None, None
+    # Show the loader animation on BOTH sides the instant Submit is clicked —
+    # the model call below takes 10-20s, so without this the user has no
+    # confirmation the click registered. Also clear any stale download so an
+    # old report can't be mistaken for the new photo.
+    yield LOADER_HTML, LOADER_HTML, None, None
 
     try:
         result = diagnose_crop_image(image, crop_choice)
     except ClientError as e:
         if getattr(e, 'code', None) == 429 or '429' in str(e):
             en, ur = format_rate_limited()
-            yield '', en, ur, None, None
+            yield en, ur, None, None
             return
         en, ur = format_generic_error(e)
-        yield '', en, ur, None, None
+        yield en, ur, None, None
         return
     except Exception as e:
         en, ur = format_generic_error(e)
-        yield '', en, ur, None, None
+        yield en, ur, None, None
         return
 
     if 'error' in result:
         en, ur = format_unreadable_result(result['error'])
-        yield '', en, ur, None, None
+        yield en, ur, None, None
         return
 
     crop_name = result.get('detected_crop', crop_choice)
@@ -580,21 +650,21 @@ def gradio_predict(crop_choice, image):
         likely_en = (result.get('likely_actual_crop_en') or '').strip()
         likely_ur = (result.get('likely_actual_crop_ur') or '').strip()
         en, ur = format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur)
-        yield '', en, ur, None, None
+        yield en, ur, None, None
         return
 
     if not result.get('has_disease'):
         en, ur = format_healthy(crop_name, crop_name_ur)
         state = {'result': result, 'image': image, 'crop_choice': crop_choice, 'crop_name_ur': crop_name_ur}
-        yield '', en, ur, state, None
+        yield en, ur, state, None
         return
 
     en, ur = format_disease(result, crop_name, crop_name_ur)
     state = {'result': result, 'image': image, 'crop_choice': crop_choice, 'crop_name_ur': crop_name_ur}
-    yield '', en, ur, state, None
+    yield en, ur, state, None
 
 
-with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False, css=CUSTOM_CSS) as demo:
+with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
     gr.Markdown('# Multi-Crop Disease Screener')
     gr.Markdown(
         'First pick your crop from the list, then upload a photo, then click Submit. '
@@ -604,20 +674,19 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False, css=CUSTOM
     crop_dropdown = gr.Dropdown(choices=CROP_CHOICES, value=None,
                                  label='Step 1: Select your crop (required) — اپنی فصل منتخب کریں')
 
-    with gr.Row(equal_height=True):
+    with gr.Row(equal_height=False):
         with gr.Column(scale=1, min_width=220):
-            result_en = gr.Markdown(value='', label='Result (English)')
+            result_en = gr.HTML(value='', elem_classes='no-scroll-box')
         with gr.Column(scale=1, min_width=280):
-            image_input = gr.Image(type='pil', label='Step 2: Upload a photo of the crop — فصل کی تصویر اپلوڈ کریں')
+            image_input = gr.Image(type='pil', label='Step 2: Upload a photo of the crop — فصل کی تصویر اپلوڈ کریں',
+                                    elem_id='crop-image-box')
         with gr.Column(scale=1, min_width=220):
-            result_ur = gr.HTML(value='')
-
-    loader_html = gr.HTML()
+            result_ur = gr.HTML(value='', elem_classes='no-scroll-box')
 
     with gr.Row(elem_classes='action-row'):
         submit_btn = gr.Button('Submit', variant='primary', size='lg')
         clear_btn = gr.Button('Clear', size='lg')
-        download_btn = gr.Button('⬇️ Download PDF Report', size='lg')
+        download_btn = gr.Button('Download PDF Report', size='lg')
 
     download_file = gr.File(label='Your report', visible=True)
 
@@ -626,7 +695,7 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False, css=CUSTOM
     submit_btn.click(
         fn=gradio_predict,
         inputs=[crop_dropdown, image_input],
-        outputs=[loader_html, result_en, result_ur, result_state, download_file],
+        outputs=[result_en, result_ur, result_state, download_file],
     )
     download_btn.click(
         fn=on_download_click,
@@ -634,13 +703,13 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False, css=CUSTOM
         outputs=[download_file],
     )
     clear_btn.click(
-        fn=lambda: (None, None, '', '', '', None, None),
+        fn=lambda: (None, None, '', '', None, None),
         inputs=[],
-        outputs=[crop_dropdown, image_input, loader_html, result_en, result_ur, result_state, download_file],
+        outputs=[crop_dropdown, image_input, result_en, result_ur, result_state, download_file],
     )
 
 if __name__ == '__main__':
     # default_concurrency_limit lets multiple users' Gemini calls run in
     # parallel instead of queuing one-at-a-time — these are I/O-bound network
     # waits, not local compute, so there's no CPU-tier reason to serialize them.
-    demo.queue(default_concurrency_limit=10).launch()
+    demo.queue(default_concurrency_limit=10).launch(css=CUSTOM_CSS)
