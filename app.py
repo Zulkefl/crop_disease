@@ -96,11 +96,15 @@ leaf/lesion shot, unclear, or could plausibly be <<CROP_NAME>>, do NOT treat it 
 assuming it matches when unsure.
 
 STEP 2 — Disease diagnosis (ONLY if Step 1 found no mismatch):
-Determine whether the photo shows visible signs of disease, using ONLY the reference document provided
-below. Do not use outside or general knowledge for this step — if something in the image doesn't match
-anything described in the reference document, say so explicitly rather than guessing. If Step 1 found a
-mismatch, SKIP this step entirely: leave has_disease false and the symptom/diagnosis fields empty, since
-the <<CROP_NAME>> reference document does not apply to a different crop.
+Determine whether the photo shows visible signs of disease. Use the reference document below as your
+PRIMARY source for identifying the disease and its symptoms. If the disease you identify is not covered
+by the reference document, or the document doesn't include specific management/treatment steps for it,
+do NOT say so and do NOT leave the fields empty or vague — instead fall back to your own general
+agricultural knowledge and give real, standard, widely-accepted management advice for that disease, the
+same way an experienced agronomist would. The reference document is preferred whenever it has the answer;
+your own knowledge is the fallback so the farmer always gets usable, concrete guidance either way. If
+Step 1 found a mismatch, SKIP this step entirely: leave has_disease false and the symptom/diagnosis fields
+empty, since the <<CROP_NAME>> reference document does not apply to a different crop.
 
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
@@ -119,23 +123,25 @@ Field rules:
   "Unclear" / "واضح نہیں". If image_matches_selected_crop is true, leave both as empty strings "".
 - has_disease: true or false, based on what you observe in the image. Always false if
   image_matches_selected_crop is false.
-- disease_name_en / disease_name_ur: the exact disease name from the reference document, given in both
-  English and natural, fluent Urdu (proper Urdu script, not Roman/transliterated Urdu). If has_disease is
-  false, use "None - appears healthy" for _en and "کوئی بیماری نہیں - صحت مند" for _ur.
-- symptoms_en: EXACTLY 3 short sentences describing the visible symptoms, drawn from the reference
-  document. If has_disease is false, use an empty string.
+- disease_name_en / disease_name_ur: the disease name — from the reference document when it's covered
+  there, or your own best identification when it isn't — given in both English and natural, fluent Urdu
+  (proper Urdu script, not Roman/transliterated Urdu). Always give a real disease name, never a phrase
+  like "not covered" or "unknown". If has_disease is false, use "None - appears healthy" for _en and
+  "کوئی بیماری نہیں - صحت مند" for _ur.
+- symptoms_en: EXACTLY 3 short sentences describing the visible symptoms — drawn from the reference
+  document when available, otherwise from your own knowledge of how that disease presents. If has_disease
+  is false, use an empty string.
 - symptoms_ur: a natural, fluent Urdu translation of symptoms_en — proper grammar and word order for a
   Urdu-speaking farmer to read easily, not a literal word-for-word translation. Empty string if has_disease
   is false.
 - crop_name_ur: the natural Urdu word for the crop itself (<<CROP_NAME>>), NOT the disease name — e.g.
   wheat -> گندم, rice -> چاول, cotton -> کپاس, maize -> مکئی, sugarcane -> گنا. Always include this field
   regardless of has_disease or image_matches_selected_crop.
-- diagnosis_en: 2-3 short sentences with management/treatment steps, taken directly from the reference
-  document. Never invent advice not in the document. Empty string if has_disease is false.
+- diagnosis_en: 2-3 short sentences with concrete management/treatment steps — taken from the reference
+  document whenever it covers this disease, and otherwise standard, widely-accepted agronomic advice from
+  your own knowledge. Always give real, actionable steps a farmer can follow; never say the topic isn't
+  covered and never leave this vague. Empty string only if has_disease is false.
 - diagnosis_ur: a natural, fluent Urdu translation of diagnosis_en, same rules as symptoms_ur.
-- If image_matches_selected_crop is true but the photo is unclear, or shows something not covered in the
-  reference document, set disease_name_en to "Not covered in reference document" (and a natural Urdu
-  equivalent for disease_name_ur) and briefly explain why in diagnosis_en / diagnosis_ur.
 '''
 
 
@@ -592,55 +598,59 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
 def on_download_click(state):
     if not state or not state.get('result') or not state.get('image'):
         gr.Warning('Please diagnose a photo first, then download the report.')
-        return None
+        return gr.update(value=None, visible=False)
     try:
         pdf_path = build_pdf_report(
             state['result'], state['image'], state['crop_choice'], state['crop_name_ur']
         )
     except Exception as e:
         gr.Warning(f'Could not build the PDF report: {e}')
-        return None
-    return pdf_path
+        return gr.update(value=None, visible=False)
+    return gr.update(value=pdf_path, visible=True)
 
 
 # ---------------------------------------------------------------------------
 # Main prediction handler
 # ---------------------------------------------------------------------------
 def gradio_predict(crop_choice, image):
+    # Hide the "Your report" box on every fresh run — it should only reappear
+    # once the user explicitly clicks Download PDF Report for this result,
+    # never sit there empty as a leftover from a previous photo.
+    hide_download = gr.update(value=None, visible=False)
+
     if crop_choice not in ALL_CROPS:
         en, ur = format_crop_not_selected()
-        yield en, ur, None, None
+        yield en, ur, None, hide_download
         return
 
     if image is None:
         en, ur = format_no_image()
-        yield en, ur, None, None
+        yield en, ur, None, hide_download
         return
 
     # Show the loader animation on BOTH sides the instant Submit is clicked —
     # the model call below takes 10-20s, so without this the user has no
-    # confirmation the click registered. Also clear any stale download so an
-    # old report can't be mistaken for the new photo.
-    yield LOADER_HTML, LOADER_HTML, None, None
+    # confirmation the click registered.
+    yield LOADER_HTML, LOADER_HTML, None, hide_download
 
     try:
         result = diagnose_crop_image(image, crop_choice)
     except ClientError as e:
         if getattr(e, 'code', None) == 429 or '429' in str(e):
             en, ur = format_rate_limited()
-            yield en, ur, None, None
+            yield en, ur, None, hide_download
             return
         en, ur = format_generic_error(e)
-        yield en, ur, None, None
+        yield en, ur, None, hide_download
         return
     except Exception as e:
         en, ur = format_generic_error(e)
-        yield en, ur, None, None
+        yield en, ur, None, hide_download
         return
 
     if 'error' in result:
         en, ur = format_unreadable_result(result['error'])
-        yield en, ur, None, None
+        yield en, ur, None, hide_download
         return
 
     crop_name = result.get('detected_crop', crop_choice)
@@ -650,18 +660,18 @@ def gradio_predict(crop_choice, image):
         likely_en = (result.get('likely_actual_crop_en') or '').strip()
         likely_ur = (result.get('likely_actual_crop_ur') or '').strip()
         en, ur = format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur)
-        yield en, ur, None, None
+        yield en, ur, None, hide_download
         return
 
     if not result.get('has_disease'):
         en, ur = format_healthy(crop_name, crop_name_ur)
         state = {'result': result, 'image': image, 'crop_choice': crop_choice, 'crop_name_ur': crop_name_ur}
-        yield en, ur, state, None
+        yield en, ur, state, hide_download
         return
 
     en, ur = format_disease(result, crop_name, crop_name_ur)
     state = {'result': result, 'image': image, 'crop_choice': crop_choice, 'crop_name_ur': crop_name_ur}
-    yield en, ur, state, None
+    yield en, ur, state, hide_download
 
 
 with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
@@ -686,9 +696,9 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
     with gr.Row(elem_classes='action-row'):
         submit_btn = gr.Button('Submit', variant='primary', size='lg')
         clear_btn = gr.Button('Clear', size='lg')
-        download_btn = gr.Button('Download PDF Report', size='lg')
+        download_btn = gr.Button('⬇️ Download PDF Report', size='lg')
 
-    download_file = gr.File(label='Your report', visible=True)
+    download_file = gr.File(label='Your report', visible=False)
 
     result_state = gr.State(None)
 
@@ -703,7 +713,7 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
         outputs=[download_file],
     )
     clear_btn.click(
-        fn=lambda: (None, None, '', '', None, None),
+        fn=lambda: (None, None, '', '', None, gr.update(value=None, visible=False)),
         inputs=[],
         outputs=[crop_dropdown, image_input, result_en, result_ur, result_state, download_file],
     )
