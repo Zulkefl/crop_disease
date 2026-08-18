@@ -519,6 +519,15 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
     # Helvetica so the report still generates cleanly either way.
     en_font = 'Baskerville' if have_baskerville else 'Helvetica'
 
+    # Pulled up front (not just where the English/Urdu body sections build
+    # their text) so the disease name is available for the header too.
+    disease_en = result.get('disease_name_en', 'n/a')
+    disease_ur = result.get('disease_name_ur', '')
+    symptoms_en = result.get('symptoms_en', '')
+    symptoms_ur = result.get('symptoms_ur', '')
+    diagnosis_en = result.get('diagnosis_en', '')
+    diagnosis_ur = result.get('diagnosis_ur', '')
+
     pdf = FPDF(format='A4')
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
@@ -547,6 +556,13 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
     pdf.set_font(en_font, 'B', 12)
     pdf.cell(0, 8, f'Crop: {crop_choice}', ln=True)
 
+    # Disease name surfaced right in the header, not just buried in the
+    # English section further down, so it's visible at a glance.
+    pdf.set_font(en_font, 'B', 13)
+    pdf.set_text_color(20, 90, 50)
+    pdf.cell(0, 8, f'Disease: {disease_en}', ln=True)
+    pdf.set_text_color(20, 20, 20)
+
     # --- Uploaded photo -------------------------------------------------
     img_path = os.path.join(REPORTS_DIR, f'_src_{int(time.time() * 1000)}.jpg')
     pil_image.convert('RGB').save(img_path, format='JPEG', quality=88)
@@ -564,13 +580,6 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
     pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
     pdf.ln(6)
 
-    disease_en = result.get('disease_name_en', 'n/a')
-    disease_ur = result.get('disease_name_ur', '')
-    symptoms_en = result.get('symptoms_en', '')
-    symptoms_ur = result.get('symptoms_ur', '')
-    diagnosis_en = result.get('diagnosis_en', '')
-    diagnosis_ur = result.get('diagnosis_ur', '')
-
     # --- English section -------------------------------------------------
     pdf.set_font(en_font, 'B', 14)
     pdf.set_text_color(20, 90, 50)
@@ -578,7 +587,7 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
 
     pdf.set_font(en_font, 'B', 12)
     pdf.set_text_color(20, 20, 20)
-    pdf.multi_cell(0, 7, f'Diagnosis: {disease_en}')
+    pdf.multi_cell(0, 7, f'Disease: {disease_en}')
     pdf.ln(1)
 
     if symptoms_en:
