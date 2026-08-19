@@ -295,9 +295,6 @@ CUSTOM_CSS = '''
     scrollbar-width: auto;
     scrollbar-color: #7cb342 #1a1a1a;
 }
-html, body, .gradio-container {
-    overflow-y: auto;
-}
 *::-webkit-scrollbar {
     width: 14px;
     height: 14px;
@@ -312,6 +309,27 @@ html, body, .gradio-container {
 }
 *::-webkit-scrollbar-thumb:hover {
     background: linear-gradient(180deg, #a5d76e, #7cb342);
+}
+
+/* Force an actual internal scroll area instead of letting the app just
+   grow taller forever to fit its content. Hugging Face's "App" tab embeds
+   this app in an iframe that auto-resizes to the content's full height —
+   which means there is normally nothing to scroll *inside* the iframe at
+   all, and the real scrolling happens on HF's outer page instead (whose
+   scrollbar our CSS cannot reach or restyle, since it belongs to a
+   different, un-styleable document). Pinning html/body/.gradio-container
+   to the viewport height and forcing overflow-y here keeps the app itself
+   the thing that scrolls, so the themed scrollbar above actually has
+   somewhere to appear. */
+html, body {
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow-y: auto !important;
+}
+.gradio-container {
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow-y: auto !important;
 }
 
 /* Libre Baskerville across the English-facing UI — title, description,
