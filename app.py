@@ -359,7 +359,6 @@ CUSTOM_CSS = '''
     border-radius: 10px !important;
     box-shadow: 0 0 0 3px rgba(124, 179, 66, 0.18) !important;
     background: linear-gradient(135deg, #2b3d2a, #1f2e1e) !important;
-    overflow: hidden !important;
 }
 #crop-image-box:hover,
 #crop-image-box:focus-within {
@@ -866,7 +865,7 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
         with gr.Column(scale=1, min_width=220):
             result_en = gr.HTML(value='', elem_classes='no-scroll-box')
         with gr.Column(scale=1, min_width=280):
-            image_input = gr.Image(type='pil', label='Step 2: Upload a photo of the crop  فصل کی تصویر اپلوڈ کریں',
+            image_input = gr.Image(type='pil', label='Step 2: Upload a photo of the crop — فصل کی تصویر اپلوڈ کریں',
                                     elem_id='crop-image-box')
         with gr.Column(scale=1, min_width=220):
             result_ur = gr.HTML(value='', elem_classes='no-scroll-box')
