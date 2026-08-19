@@ -284,6 +284,30 @@ CUSTOM_CSS = '''
 @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
 
+/* Make the page scrollbar wide, visible, and themed (green, matching the
+   crop selector / photo box accent) instead of the thin/near-invisible
+   default — makes it obvious there's more content above/below and easy to
+   grab and drag. Also explicitly guarantees the page can scroll at all. */
+html, body {
+    overflow-y: auto !important;
+    scrollbar-width: auto;
+    scrollbar-color: #7cb342 #1a1a1a;
+}
+::-webkit-scrollbar {
+    width: 14px;
+}
+::-webkit-scrollbar-track {
+    background: #1a1a1a;
+}
+::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #8fc957, #6a9e3a);
+    border-radius: 8px;
+    border: 3px solid #1a1a1a;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #a5d76e, #7cb342);
+}
+
 /* Libre Baskerville across the English-facing UI — title, description,
    step labels, buttons, and the English result column. Noto Nastaliq Urdu
    is chained as a fallback: browsers automatically use the next font in
