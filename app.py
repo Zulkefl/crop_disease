@@ -285,8 +285,12 @@ CUSTOM_CSS = '''
 @import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
 
 /* Libre Baskerville across the English-facing UI — title, description,
-   step labels, buttons, and the English result column. The Urdu column
-   below keeps its own Nastaliq font and is deliberately excluded. */
+   step labels, buttons, and the English result column. Noto Nastaliq Urdu
+   is chained as a fallback: browsers automatically use the next font in
+   the stack for characters the first font has no glyphs for, so any Urdu
+   text sitting inside an otherwise-English label (crop dropdown options,
+   Step 2's "— فصل کی تصویر..." label, etc.) renders in proper Nastaliq
+   without needing to split every string into separate HTML spans. */
 .gradio-container,
 .gradio-container h1,
 .gradio-container h2,
@@ -294,8 +298,10 @@ CUSTOM_CSS = '''
 .gradio-container label,
 .gradio-container button,
 .gradio-container input,
-.gradio-container select {
-    font-family: 'Libre Baskerville', Georgia, serif;
+.gradio-container select,
+.gradio-container li,
+.gradio-container ul {
+    font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif;
 }
 
 .urdu-block {
@@ -344,6 +350,31 @@ CUSTOM_CSS = '''
     max-height: 480px !important;
     width: auto !important;
     object-fit: contain !important;
+}
+/* Same earthy-green treatment as the crop selector, so the upload box
+   reads as part of the same deliberate palette rather than a leftover
+   default-gray Gradio widget. */
+#crop-image-box {
+    border: 2px solid #7cb342 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 0 0 3px rgba(124, 179, 66, 0.18) !important;
+    background: linear-gradient(135deg, #2b3d2a, #1f2e1e) !important;
+    overflow: hidden !important;
+}
+#crop-image-box:hover,
+#crop-image-box:focus-within {
+    border-color: #a5d76e !important;
+    box-shadow: 0 0 0 5px rgba(124, 179, 66, 0.32) !important;
+}
+#crop-image-box .label-wrap,
+#crop-image-box [data-testid="block-label"] {
+    background: linear-gradient(135deg, #2b3d2a, #24331f) !important;
+    color: #f3f3f3 !important;
+    border-bottom: 1px solid #7cb342 !important;
+}
+#crop-image-box .upload-container,
+#crop-image-box .image-container {
+    background: transparent !important;
 }
 
 /* Step 1 crop selector: narrower and centered instead of stretching full
@@ -395,6 +426,7 @@ CUSTOM_CSS = '''
     border: 2px solid #7cb342 !important;
     border-radius: 10px !important;
     box-shadow: 0 0 0 3px rgba(124, 179, 66, 0.18) !important;
+    min-height: 0 !important;
     transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
 }
 #crop-select-wrap:hover > div,
@@ -406,7 +438,7 @@ CUSTOM_CSS = '''
 }
 #crop-select-wrap input {
     font-size: 1.05rem !important;
-    padding: 10px 14px !important;
+    padding: 5px 14px !important;
     color: #f3f3f3 !important;
 }
 #crop-select-wrap ul,
