@@ -372,6 +372,47 @@ CUSTOM_CSS = '''
     direction: rtl;
     font-size: 1.05rem;
 }
+
+/* Make the crop dropdown itself unmistakably clickable: pointer cursor
+   everywhere over it, a warm earthy accent (fits the agriculture theme)
+   instead of plain gray, an always-on soft glow so it draws the eye as the
+   first required action, and a brighter glow on hover/focus. Selectors are
+   deliberately broad/redundant since Gradio's internal class names differ
+   across versions — the goal is to hit whichever wrapper is actually there. */
+#crop-select-wrap,
+#crop-select-wrap * {
+    cursor: pointer !important;
+}
+#crop-select-wrap input {
+    cursor: pointer !important;
+}
+#crop-select-wrap > div,
+#crop-select-wrap .wrap,
+#crop-select-wrap .wrap-inner,
+#crop-select-wrap .container,
+#crop-select-wrap select {
+    background: linear-gradient(135deg, #2b3d2a, #1f2e1e) !important;
+    border: 2px solid #7cb342 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 0 0 3px rgba(124, 179, 66, 0.18) !important;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+#crop-select-wrap:hover > div,
+#crop-select-wrap:hover .wrap,
+#crop-select-wrap:focus-within > div,
+#crop-select-wrap:focus-within .wrap {
+    border-color: #a5d76e !important;
+    box-shadow: 0 0 0 5px rgba(124, 179, 66, 0.32) !important;
+}
+#crop-select-wrap input {
+    font-size: 1.05rem !important;
+    padding: 10px 14px !important;
+    color: #f3f3f3 !important;
+}
+#crop-select-wrap ul,
+#crop-select-wrap ul li {
+    cursor: pointer !important;
+}
 '''
 
 
