@@ -286,25 +286,31 @@ CUSTOM_CSS = '''
 
 /* Make the page scrollbar wide, visible, and themed (green, matching the
    crop selector / photo box accent) instead of the thin/near-invisible
-   default — makes it obvious there's more content above/below and easy to
-   grab and drag. Also explicitly guarantees the page can scroll at all. */
-html, body {
-    overflow-y: auto !important;
+   default. Broadened to every element (not just html/body) since on
+   Hugging Face the app actually renders inside an iframe on the Space's
+   "App" tab — the real scrolling container inside that iframe may be
+   .gradio-container or another wrapper div rather than body itself,
+   depending on Gradio's version, so this targets whichever one it is. */
+*, html, body, .gradio-container {
     scrollbar-width: auto;
     scrollbar-color: #7cb342 #1a1a1a;
 }
-::-webkit-scrollbar {
-    width: 14px;
+html, body, .gradio-container {
+    overflow-y: auto;
 }
-::-webkit-scrollbar-track {
+*::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+}
+*::-webkit-scrollbar-track {
     background: #1a1a1a;
 }
-::-webkit-scrollbar-thumb {
+*::-webkit-scrollbar-thumb {
     background: linear-gradient(180deg, #8fc957, #6a9e3a);
     border-radius: 8px;
     border: 3px solid #1a1a1a;
 }
-::-webkit-scrollbar-thumb:hover {
+*::-webkit-scrollbar-thumb:hover {
     background: linear-gradient(180deg, #a5d76e, #7cb342);
 }
 
