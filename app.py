@@ -345,6 +345,33 @@ CUSTOM_CSS = '''
     width: auto !important;
     object-fit: contain !important;
 }
+
+/* Step 1 crop selector: narrower and centered instead of stretching full
+   width, with a custom bilingual label matching the font split used
+   everywhere else (Baskerville for English, Nastaliq for Urdu). */
+#crop-select-wrap {
+    max-width: 480px;
+    margin: 0 auto 10px auto;
+}
+.field-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 6px;
+    color: #e5e5e5;
+}
+.field-label-en {
+    font-family: 'Libre Baskerville', Georgia, serif;
+    direction: ltr;
+}
+.field-label-ur {
+    font-family: 'Noto Nastaliq Urdu', serif;
+    direction: rtl;
+    font-size: 1.05rem;
+}
 '''
 
 
@@ -752,8 +779,15 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
         'Supported crops (all document-grounded): Wheat, Rice, Sugercane, Cotton, Maize, '
         'Groundnut, Soybean, Sesamum, Safflower, Sunflower, Bajra, Chili, Jowar, Turmeric.'
     )
-    crop_dropdown = gr.Dropdown(choices=CROP_CHOICES, value=None,
-                                 label='Step 1: Select your crop (required) — اپنی فصل منتخب کریں')
+
+    with gr.Column(elem_id='crop-select-wrap'):
+        gr.HTML(
+            '<div class="field-label">'
+            '<span class="field-label-en">Step 1: Select your crop (required)</span>'
+            '<span class="field-label-ur"> — اپنی فصل منتخب کریں</span>'
+            '</div>'
+        )
+        crop_dropdown = gr.Dropdown(choices=CROP_CHOICES, value=None, show_label=False)
 
     with gr.Row(equal_height=False):
         with gr.Column(scale=1, min_width=220):
