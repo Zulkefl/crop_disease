@@ -153,7 +153,9 @@ CROP_NAME_UR = {
     'Sesamum': 'تل', 'Safflower': 'کسم', 'Sunflower': 'سورج مکھی',
     'Bajra': 'باجرہ', 'Chili': 'مرچ', 'Jowar': 'جوار', 'Turmeric': 'ہلدی',
 }
-CROP_CHOICES = [(f'{crop} ({CROP_NAME_UR[crop]})', crop) for crop in ALL_CROPS]
+
+# Clean choice formatting using em-dash to prevent BIDI algorithm character flipping
+CROP_CHOICES = [(f'{crop}  —  {CROP_NAME_UR[crop]}', crop) for crop in ALL_CROPS]
 
 CUSTOM_CSS = '''
 @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
@@ -171,24 +173,94 @@ CUSTOM_CSS = '''
     background-color: #121814 !important;
 }
 
-/* Step 1 Dropdown Selector Styling */
-#crop-select-wrap {
-    max-width: 520px;
-    margin: 0 auto 12px auto;
-}
-#crop-select-wrap label span, #crop-select-wrap input, #crop-select-wrap select {
-    font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
-    font-size: 1.05rem !important;
-    color: #f0f4f1 !important;
-}
-#crop-select-wrap > div, #crop-select-wrap .wrap {
-    background: #1b241e !important;
-    border: 1.5px solid #2e4032 !important;
-    border-radius: 10px !important;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
+/* ---------------------------------------------------------------------------
+   Separate Dual-Language "How to Use" Bar
+   --------------------------------------------------------------------------- */
+.how-to-use-container {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    background: #1b241e;
+    border: 1.5px solid #2e4032;
+    border-radius: 10px;
+    padding: 14px 20px;
+    margin: 8px auto 22px auto;
+    max-width: 1000px;
+    gap: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
 }
 
-/* 3-Column Strict Horizontal Side-by-Side Layout */
+.how-to-use-en {
+    flex: 1;
+    text-align: left;
+    direction: ltr;
+    color: #e4ebe5;
+    font-size: 0.92rem;
+    line-height: 1.6;
+}
+
+.how-to-use-divider {
+    width: 1.5px;
+    background-color: #2e4032;
+    align-self: stretch;
+}
+
+.how-to-use-ur {
+    flex: 1;
+    text-align: right;
+    direction: rtl;
+    font-family: 'Noto Nastaliq Urdu', serif !important;
+    color: #e4ebe5;
+    font-size: 0.98rem;
+    line-height: 2.1;
+}
+
+.how-title-en {
+    color: #81c784;
+    font-weight: bold;
+    margin-right: 6px;
+}
+
+.how-title-ur {
+    color: #81c784;
+    font-weight: bold;
+    margin-left: 6px;
+}
+
+/* ---------------------------------------------------------------------------
+   Step 1 Dropdown Container Fixes
+   --------------------------------------------------------------------------- */
+#crop-select-wrap {
+    max-width: 600px;
+    margin: 0 auto 16px auto;
+}
+
+#crop-select-wrap label span {
+    font-size: 1rem !important;
+    font-weight: 600 !important;
+    color: #81c784 !important;
+    margin-bottom: 6px !important;
+    display: block !important;
+}
+
+#crop-select-wrap select, 
+#crop-select-wrap input, 
+#crop-select-wrap .single-select {
+    font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
+    font-size: 1.05rem !important;
+    color: #ffffff !important;
+    background-color: #1b241e !important;
+    border: 1.5px solid #2e4032 !important;
+    border-radius: 8px !important;
+    min-height: 50px !important;
+    padding: 8px 16px !important;
+    unicode-bidi: plaintext !important;
+}
+
+/* ---------------------------------------------------------------------------
+   3-Column Strict Horizontal Layout
+   --------------------------------------------------------------------------- */
 .three-col-row {
     display: flex !important;
     flex-direction: row !important;
@@ -199,7 +271,7 @@ CUSTOM_CSS = '''
 }
 
 .three-col-row > div {
-    min-width: 0 !important; /* Overrides Gradio default column wrap */
+    min-width: 0 !important;
     flex: 1 1 0 !important;
 }
 
@@ -216,7 +288,7 @@ CUSTOM_CSS = '''
     box-sizing: border-box;
 }
 
-/* Urdu Column RTL Typography */
+/* Urdu Column Typography */
 .urdu-block {
     direction: rtl !important;
     text-align: right !important;
@@ -296,7 +368,7 @@ CUSTOM_CSS = '''
 }
 
 /* ---------------------------------------------------------------------------
-   Card-Embedded Compact Loader
+   Card-Embedded Loader Styles
    --------------------------------------------------------------------------- */
 .card-loader-container {
     display: flex;
@@ -586,7 +658,6 @@ def process_diagnosis(pil_image, crop_choice):
         )
         return
 
-    # Yield loaders directly into left and right side-by-side cards
     yield (
         get_loader_html_en(),
         get_loader_html_ur(),
@@ -630,16 +701,22 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
     )
 
+    # Clean, Separated Dual-Language Instructions
     gr.HTML(
-        "<div style='text-align: center; background: #1b241e; border: 1px solid #2e4032; border-radius: 8px; padding: 10px 16px; margin: 8px auto 18px auto; max-width: 920px; color: #c8d6c9; font-size: 0.95rem;'>"
-        "<b>How to Use / استعمال کا طریقہ:</b> &nbsp;&nbsp;"
-        "<b>1.</b> Select Crop / فصل کا انتخاب کریں &nbsp;&nbsp;➔&nbsp;&nbsp; "
-        "<b>2.</b> Upload Photo / تصویر اپلوڈ کریں &nbsp;&nbsp;➔&nbsp;&nbsp; "
-        "<b>3.</b> Click Submit / <b>تجزیہ کریں</b>"
+        "<div class='how-to-use-container'>"
+        "  <div class='how-to-use-en'>"
+        "    <span class='how-title-en'>How to Use:</span><br>"
+        "    <b>1.</b> Select Crop &nbsp;➔&nbsp; <b>2.</b> Upload Photo &nbsp;➔&nbsp; <b>3.</b> Click Submit"
+        "  </div>"
+        "  <div class='how-to-use-divider'></div>"
+        "  <div class='how-to-use-ur'>"
+        "    <span class='how-title-ur'>استعمال کا طریقہ:</span><br>"
+        "    <b>۱.</b> فصل منتخب کریں &nbsp;➔&nbsp; <b>۲.</b> تصویر اپلوڈ کریں &nbsp;➔&nbsp; <b>۳.</b> تجزیہ کریں"
+        "  </div>"
         "</div>"
     )
 
-    # Step 1: Dropdown Selection
+    # Step 1: Dropdown Selection with clear styling
     with gr.Row():
         with gr.Column(scale=1):
             pass
@@ -647,13 +724,13 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
             crop_dropdown = gr.Dropdown(
                 choices=CROP_CHOICES,
                 value=ALL_CROPS[0],
-                label="Step 1: Select Crop / مرحلہ 1: فصل منتخب کریں",
+                label="Step 1: Select Crop  |  مرحلہ ۱: فصل منتخب کریں",
                 interactive=True,
             )
         with gr.Column(scale=1):
             pass
 
-    # Step 2: 3-Column Horizontal Layout
+    # Step 2: 3-Column Layout
     with gr.Row(elem_classes=["three-col-row"]):
         with gr.Column(scale=1):
             en_output = gr.HTML(value=init_en)
@@ -661,7 +738,7 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         with gr.Column(scale=1):
             crop_image = gr.Image(
                 type="pil",
-                label="Step 2: Upload Crop Photo / مرحلہ 2: تصویر اپلوڈ کریں",
+                label="Step 2: Upload Crop Photo  |  مرحلہ ۲: تصویر اپلوڈ کریں",
                 elem_id="crop-image-box",
             )
 
