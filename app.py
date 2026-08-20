@@ -571,4 +571,137 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
         pdf.set_font('UrduFont', '', 12)
         ur_text = f'فصل: {crop_name_ur} | تشخیص: {disease_ur}\n\nعلامات: {symptoms_ur}\n\nتجویز: {diagnosis_ur}'
-        formatted
+        formatted_text = ur_text if shaping_enabled else shape_urdu_for_pdf(ur_text)
+        pdf.multi_cell(0, 7, formatted_text, align='R')
+
+    filename = f"crop_report_{int(time.time())}.pdf"
+    out_path = os.path.join(REPORTS_DIR, filename)
+    pdf.output(out_path)
+    return out_path
+
+# ---------------------------------------------------------------------------
+# Gradio App Assembly
+# ---------------------------------------------------------------------------
+def process_diagnosis(pil_image, crop_choice):
+    if not crop_choice:
+        yield (
+            english_block('<div>Select a crop before submitting.</div>'),
+            urdu_block('<div>براہ کرم فصل کا انتخاب کریں۔</div>'),
+            None,
+            gr.update(interactive=False)
+        )
+        return
+
+    if pil_image is None:
+        yield (
+            english_block('<div>Upload a crop photo in Step 2.</div>'),
+            urdu_block('<div>براہ کرم فصل کی تصویر اپلوڈ کریں۔</div>'),
+            None,
+            gr.update(interactive=False)
+        )
+        return
+
+    # Yield animated loaders in both left and right output cards
+    yield (
+        get_loader_html_en(),
+        get_loader_html_ur(),
+        None,
+        gr.update(interactive=False)
+    )
+
+    try:
+        res = diagnose_crop_image(pil_image, crop_choice)
+        crop_ur = CROP_NAME_UR.get(crop_choice, crop_choice)
+
+        if not res.get('image_matches_selected_crop', True):
+            en, ur = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'))
+        elif not res.get('has_disease', False):
+            en, ur = format_healthy(crop_choice, crop_ur)
+        else:
+            en, ur = format_disease(res, crop_choice, crop_ur)
+
+        pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
+        yield en, ur, res, gr.update(value=pdf_path, interactive=True)
+
+    except Exception as e:
+        yield (
+            english_block(f'<div>Error processing image: {str(e)}</div>'),
+            urdu_block('<div>تصویر کی پروسیسنگ میں خرابی پیش آئی۔</div>'),
+            None,
+            gr.update(interactive=False)
+        )
+
+def clear_all():
+    en, ur = format_initial_state()
+    return ALL_CROPS[0], None, en, ur, None, gr.update(value=None, interactive=False)
+
+init_en, init_ur = format_initial_state()
+
+with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
+    state_result = gr.State()
+
+    gr.Markdown(
+        "<h1 style='text-align: center; color: #81c784; margin-bottom: 4px; font-size: 2.2rem;'>🌿 Crop Health Diagnoser</h1>"
+        "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
+    )
+
+    # Quick Start Instructions
+    gr.HTML(
+        "<div style='text-align: center; background: #1b241e; border: 1px solid #2e4032; border-radius: 8px; padding: 10px 16px; margin: 8px auto 18px auto; max-width: 920px; color: #c8d6c9; font-size: 0.95rem;'>"
+        "<b>How to Use / استعمال کا طریقہ:</b> &nbsp;&nbsp;"
+        "<b>1.</b> Select Crop / فصل کا انتخاب کریں &nbsp;&nbsp;➔&nbsp;&nbsp; "
+        "<b>2.</b> Upload Photo / تصویر اپلوڈ کریں &nbsp;&nbsp;➔&nbsp;&nbsp; "
+        "<b>3.</b> Click Submit / <b>تجزیہ کریں</b>"
+        "</div>"
+    )
+
+    # Step 1: Dropdown Selection
+    with gr.Row():
+        with gr.Column(scale=1):
+            pass
+        with gr.Column(scale=2, elem_id="crop-select-wrap"):
+            crop_dropdown = gr.Dropdown(
+                choices=CROP_CHOICES,
+                value=ALL_CROPS[0],
+                label="Step 1: Select Crop / مرحلہ 1: فصل منتخب کریں",
+                interactive=True,
+            )
+        with gr.Column(scale=1):
+            pass
+
+    # Step 2: 3-Column Side-by-Side Area
+    with gr.Row(elem_classes=["three-col-row"]):
+        with gr.Column(scale=1):
+            en_output = gr.HTML(value=init_en)
+
+        with gr.Column(scale=1):
+            crop_image = gr.Image(
+                type="pil",
+                label="Step 2: Upload Crop Photo / مرحلہ 2: تصویر اپلوڈ کریں",
+                elem_id="crop-image-box",
+            )
+
+        with gr.Column(scale=1):
+            ur_output = gr.HTML(value=init_ur)
+
+    # Step 3: Action Buttons (Submit, Clear, Direct PDF Download Button)
+    with gr.Row(elem_classes=["action-row"]):
+        submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
+        clear_btn = gr.Button("Clear / صاف کریں", elem_classes=["btn-neutral"])
+        pdf_download_btn = gr.DownloadButton("Download PDF 📄", elem_classes=["btn-neutral"], interactive=False)
+
+    # Event Wiring
+    submit_btn.click(
+        fn=process_diagnosis,
+        inputs=[crop_image, crop_dropdown],
+        outputs=[en_output, ur_output, state_result, pdf_download_btn],
+    )
+
+    clear_btn.click(
+        fn=clear_all,
+        inputs=[],
+        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn],
+    )
+
+if __name__ == "__main__":
+    demo.launch()
