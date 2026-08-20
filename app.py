@@ -162,86 +162,92 @@ CUSTOM_CSS = '''
 
 *, html, body, .gradio-container, .gradio-container * {
     font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
-    scrollbar-width: auto;
-    scrollbar-color: #388e3c #121814;
 }
 
-.gradio-container {
-    max-width: 1280px !important;
-    margin: 0 auto !important;
+body, .gradio-container {
     background-color: #121814 !important;
-    padding: 10px !important;
 }
 
-/* How to Use Box */
+/* Custom Scrollbars for Sidebar and Content Cards */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #161e17;
+}
+::-webkit-scrollbar-thumb {
+    background: #2e4032;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #388e3c;
+}
+
+/* Scrollable Sidebar styling */
+.sidebar, [data-testid="sidebar"] {
+    background: #161e17 !important;
+    border-right: 1.5px solid #2e4032 !important;
+    max-height: 100vh !important;
+    overflow-y: auto !important;
+    padding: 16px !important;
+}
+
+/* How to Use Box inside Sidebar */
 .how-to-use-container {
     display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
+    flex-direction: column;
     background: #1b241e;
     border: 1.5px solid #2e4032;
     border-radius: 10px;
-    padding: 14px 20px;
-    margin: 8px auto 22px auto;
-    max-width: 1000px;
-    gap: 20px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    gap: 10px;
 }
 
 .how-to-use-en {
-    flex: 1;
     text-align: left;
     direction: ltr;
     color: #e4ebe5;
-    font-size: 0.92rem;
-    line-height: 1.6;
+    font-size: 0.85rem;
+    line-height: 1.5;
 }
 
 .how-to-use-divider {
-    width: 1.5px;
+    height: 1.5px;
     background-color: #2e4032;
-    align-self: stretch;
+    width: 100%;
 }
 
 .how-to-use-ur {
-    flex: 1;
     text-align: right;
     direction: rtl;
     font-family: 'Noto Nastaliq Urdu', serif !important;
     color: #e4ebe5;
-    font-size: 0.98rem;
-    line-height: 2.1;
+    font-size: 0.9rem;
+    line-height: 2.0;
 }
 
 .how-title-en {
     color: #81c784;
     font-weight: bold;
-    margin-right: 6px;
 }
 
 .how-title-ur {
     color: #81c784;
     font-weight: bold;
-    margin-left: 6px;
 }
 
-/* Step 1 Pointer Cursor & Select Box */
-#crop-select-wrap, 
-#crop-select-wrap * {
+/* Select Box Pointer Cursor */
+#crop-select-wrap, #crop-select-wrap * {
     cursor: pointer !important;
 }
 
-#crop-select-wrap {
-    max-width: 600px;
-    margin: 0 auto 16px auto;
-}
-
 #crop-select-wrap label span {
-    font-size: 1rem !important;
+    font-size: 0.95rem !important;
     font-weight: 600 !important;
     color: #81c784 !important;
-    margin-bottom: 6px !important;
+    margin-bottom: 4px !important;
     display: block !important;
 }
 
@@ -251,38 +257,22 @@ CUSTOM_CSS = '''
 #crop-select-wrap .wrap-inner,
 #crop-select-wrap .options {
     font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
-    font-size: 1.05rem !important;
+    font-size: 0.95rem !important;
     color: #ffffff !important;
     background-color: #1b241e !important;
     border: 1.5px solid #2e4032 !important;
     border-radius: 8px !important;
-    min-height: 50px !important;
-    padding: 8px 16px !important;
-    unicode-bidi: plaintext !important;
 }
 
-/* Desktop 3-Column Layout */
-.three-col-row {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    align-items: stretch !important;
-    gap: 16px !important;
-    width: 100% !important;
-}
-
-.three-col-row > div {
-    min-width: 0 !important;
-    flex: 1 1 0 !important;
-}
-
+/* Diagnostic Result Cards with Scrollable Content */
 .result-card {
     background: #1b241e;
     border: 1.5px solid #2e4032;
     border-radius: 12px;
     padding: 20px;
-    min-height: 420px;
-    height: 100%;
+    min-height: 480px;
+    max-height: 75vh;
+    overflow-y: auto;
     box-shadow: 0 4px 14px rgba(0,0,0,0.25);
     display: flex;
     flex-direction: column;
@@ -327,19 +317,19 @@ CUSTOM_CSS = '''
     border: 2px dashed #388e3c !important;
     border-radius: 12px !important;
     background: #161e17 !important;
-    height: 100% !important;
+    margin-bottom: 12px;
 }
 
 .action-row {
     display: flex !important;
-    flex-direction: row !important;
-    gap: 14px !important;
-    margin-top: 20px !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    margin-top: 10px !important;
 }
 .action-row button, .action-row a {
-    flex: 1 1 0 !important;
-    height: 50px !important;
-    font-size: 1.05rem !important;
+    width: 100% !important;
+    height: 46px !important;
+    font-size: 0.95rem !important;
     font-weight: 600 !important;
     border-radius: 8px !important;
     transition: all 0.2s ease !important;
@@ -380,8 +370,8 @@ CUSTOM_CSS = '''
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 145px;
-    height: 145px;
+    width: 130px;
+    height: 130px;
     border-radius: 50%;
     user-select: none;
 }
@@ -406,7 +396,7 @@ CUSTOM_CSS = '''
 
 .loader-text-en {
     z-index: 1;
-    font-size: 0.92rem;
+    font-size: 0.88rem;
     color: #ffffff;
     font-family: 'Libre Baskerville', serif !important;
     animation: loader-pulse 1.8s infinite ease-in-out;
@@ -414,7 +404,7 @@ CUSTOM_CSS = '''
 
 .loader-text-ur {
     z-index: 1;
-    font-size: 1rem;
+    font-size: 0.95rem;
     color: #ffffff;
     font-family: 'Noto Nastaliq Urdu', serif !important;
     direction: rtl;
@@ -430,50 +420,16 @@ CUSTOM_CSS = '''
    Mobile Responsive Rules
    --------------------------------------------------------------------------- */
 @media (max-width: 768px) {
-    .how-to-use-container {
-        flex-direction: column !important;
-        padding: 12px 16px !important;
-        gap: 10px !important;
+    .sidebar, [data-testid="sidebar"] {
+        max-height: none !important;
+        border-right: none !important;
+        border-bottom: 1.5px solid #2e4032 !important;
     }
-
-    .how-to-use-en, .how-to-use-ur {
-        text-align: center !important;
-        width: 100% !important;
-    }
-
-    .how-to-use-divider {
-        width: 100% !important;
-        height: 1.5px !important;
-        align-self: auto !important;
-    }
-
-    #crop-select-wrap {
-        max-width: 100% !important;
-        width: 100% !important;
-    }
-
-    .three-col-row {
-        flex-direction: column !important;
-        gap: 16px !important;
-    }
-
-    /* Mobile view order: Step 2 image upload first, then results below */
-    .three-col-row > div:nth-child(1) { order: 2 !important; }
-    .three-col-row > div:nth-child(2) { order: 1 !important; }
-    .three-col-row > div:nth-child(3) { order: 3 !important; }
 
     .result-card {
         min-height: auto !important;
+        max-height: none !important;
         padding: 16px !important;
-    }
-
-    .action-row {
-        flex-direction: column !important;
-        gap: 10px !important;
-    }
-
-    .action-row button, .action-row a {
-        width: 100% !important;
     }
 }
 '''
@@ -509,8 +465,8 @@ def get_loader_html_ur():
     return urdu_block(inner)
 
 def format_initial_state():
-    en = english_block('<h3>Diagnosis Result</h3><div>Upload a crop photo in Step 2 and click <b>Submit</b> to analyze disease.</div>')
-    ur = urdu_block('<h3>تشخیص کا نتیجہ</h3><div>مرحلہ 2 میں تصویر اپلوڈ کریں اور بیماری کی تشخیص کے لیے <b>تجزیہ کریں</b> پر کلک کریں۔</div>')
+    en = english_block('<h3>Diagnosis Result</h3><div>Select a crop and upload a photo from the sidebar, then click <b>Submit</b> to analyze disease.</div>')
+    ur = urdu_block('<h3>تشخیص کا نتیجہ</h3><div>سائیڈ بار سے فصل کا انتخاب کریں اور تصویر اپلوڈ کریں، پھر <b>تجزیہ کریں</b> پر کلک کریں۔</div>')
     return en, ur
 
 def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
@@ -708,56 +664,58 @@ init_en, init_ur = format_initial_state()
 with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     state_result = gr.State()
 
-    gr.Markdown(
-        "<h1 style='text-align: center; color: #81c784; margin-bottom: 4px; font-size: 2.2rem;'>🌿 Crop Health Diagnoser</h1>"
-        "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
-    )
+    # Collapsible & Scrollable Sidebar Controls
+    with gr.Sidebar(open=True, label="Controls / کنٹرولز"):
+        gr.Markdown(
+            "<h2 style='color: #81c784; margin-bottom: 0px;'>🌿 Crop Diagnoser</h2>"
+            "<p style='color: #b0bec5; font-size: 0.85rem; margin-top: 2px;'>AI Crop Disease Detection</p>"
+        )
 
-    gr.HTML(
-        "<div class='how-to-use-container'>"
-        "  <div class='how-to-use-en'>"
-        "    <span class='how-title-en'>How to Use:</span><br>"
-        "    <b>1.</b> Select Crop &nbsp;➔&nbsp; <b>2.</b> Upload Photo &nbsp;➔&nbsp; <b>3.</b> Click Submit"
-        "  </div>"
-        "  <div class='how-to-use-divider'></div>"
-        "  <div class='how-to-use-ur'>"
-        "    <span class='how-title-ur'>استعمال کا طریقہ:</span><br>"
-        "    <b>۱.</b> فصل منتخب کریں &nbsp;➔&nbsp; <b>۲.</b> تصویر اپلوڈ کریں &nbsp;➔&nbsp; <b>۳.</b> تجزیہ کریں"
-        "  </div>"
-        "</div>"
+        gr.HTML(
+            "<div class='how-to-use-container'>"
+            "  <div class='how-to-use-en'>"
+            "    <span class='how-title-en'>How to Use:</span><br>"
+            "    <b>1.</b> Select Crop &nbsp;➔&nbsp; <b>2.</b> Upload Photo &nbsp;➔&nbsp; <b>3.</b> Click Submit"
+            "  </div>"
+            "  <div class='how-to-use-divider'></div>"
+            "  <div class='how-to-use-ur'>"
+            "    <span class='how-title-ur'>استعمال کا طریقہ:</span><br>"
+            "    <b>۱.</b> فصل منتخب کریں &nbsp;➔&nbsp; <b>۲.</b> تصویر اپلوڈ کریں &nbsp;➔&nbsp; <b>۳.</b> تجزیہ کریں"
+            "  </div>"
+            "</div>"
+        )
+
+        with gr.Column(elem_id="crop-select-wrap"):
+            crop_dropdown = gr.Dropdown(
+                choices=CROP_CHOICES,
+                value=ALL_CROPS[0],
+                label="Step 1: Select Crop | مرحلہ ۱: فصل منتخب کریں",
+                interactive=True,
+            )
+
+        crop_image = gr.Image(
+            type="pil",
+            label="Step 2: Upload Photo | مرحلہ ۲: تصویر اپلوڈ کریں",
+            elem_id="crop-image-box",
+        )
+
+        with gr.Column(elem_classes=["action-row"]):
+            submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
+            clear_btn = gr.Button("Clear / صاف کریں", elem_classes=["btn-neutral"])
+            pdf_download_btn = gr.DownloadButton("Download PDF 📄", elem_classes=["btn-neutral"], interactive=False)
+
+    # Main Area for Side-by-Side Results
+    gr.Markdown(
+        "<h1 style='text-align: center; color: #81c784; margin-bottom: 4px; font-size: 2rem;'>Diagnostic Results</h1>"
+        "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>تشخیص کا نتیجہ</p>"
     )
 
     with gr.Row():
         with gr.Column(scale=1):
-            pass
-        with gr.Column(scale=2, elem_id="crop-select-wrap"):
-            crop_dropdown = gr.Dropdown(
-                choices=CROP_CHOICES,
-                value=ALL_CROPS[0],
-                label="Step 1: Select Crop  |  مرحلہ ۱: فصل منتخب کریں",
-                interactive=True,
-            )
-        with gr.Column(scale=1):
-            pass
-
-    with gr.Row(elem_classes=["three-col-row"]):
-        with gr.Column(scale=1):
             en_output = gr.HTML(value=init_en)
 
         with gr.Column(scale=1):
-            crop_image = gr.Image(
-                type="pil",
-                label="Step 2: Upload Crop Photo  |  مرحلہ ۲: تصویر اپلوڈ کریں",
-                elem_id="crop-image-box",
-            )
-
-        with gr.Column(scale=1):
             ur_output = gr.HTML(value=init_ur)
-
-    with gr.Row(elem_classes=["action-row"]):
-        submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
-        clear_btn = gr.Button("Clear / صاف کریں", elem_classes=["btn-neutral"])
-        pdf_download_btn = gr.DownloadButton("Download PDF 📄", elem_classes=["btn-neutral"], interactive=False)
 
     submit_btn.click(
         fn=process_diagnosis,
