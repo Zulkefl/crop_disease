@@ -160,33 +160,43 @@ CROP_CHOICES = [(f'{crop}  —  {CROP_NAME_UR[crop]}', crop) for crop in ALL_CRO
 CUSTOM_CSS = '''
 @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
 
-*, html, body, .gradio-container, .gradio-container * {
-    font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
-    scrollbar-width: auto;
-    scrollbar-color: #388e3c #121814;
+html, body {
+    overflow-y: auto !important;
+    height: auto !important;
+    min-height: 100% !important;
+    background-color: #121814 !important;
 }
 
-/* Scrollbar Customization for Chrome/Edge/Safari */
+*, html, body, .gradio-container, .gradio-container * {
+    font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: #388e3c #121814 !important;
+}
+
+/* Force visible webkit scrollbar */
 ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 10px !important;
+    height: 10px !important;
+    display: block !important;
 }
 ::-webkit-scrollbar-track {
-    background: #121814;
-    border-radius: 4px;
+    background: #121814 !important;
 }
 ::-webkit-scrollbar-thumb {
-    background: #388e3c;
-    border-radius: 4px;
+    background: #388e3c !important;
+    border-radius: 5px !important;
+    border: 1px solid #1b241e !important;
 }
 ::-webkit-scrollbar-thumb:hover {
-    background: #81c784;
+    background: #81c784 !important;
 }
 
 .gradio-container {
     max-width: 1280px !important;
     margin: 0 auto !important;
     background-color: #121814 !important;
+    overflow-y: auto !important;
+    padding-bottom: 40px !important;
 }
 
 /* How to Use Box */
@@ -297,9 +307,9 @@ CUSTOM_CSS = '''
     border: 1.5px solid #2e4032;
     border-radius: 12px;
     padding: 20px;
-    min-height: 420px;
-    max-height: 520px;
-    overflow-y: auto;
+    min-height: 380px;
+    max-height: 480px;
+    overflow-y: auto !important;
     box-shadow: 0 4px 14px rgba(0,0,0,0.25);
     display: flex;
     flex-direction: column;
@@ -344,9 +354,9 @@ CUSTOM_CSS = '''
     border: 2px dashed #388e3c !important;
     border-radius: 12px !important;
     background: #161e17 !important;
-    height: 100% !important;
-    max-height: 520px;
-    overflow-y: auto;
+    min-height: 380px !important;
+    max-height: 480px !important;
+    overflow-y: auto !important;
 }
 
 .action-row {
@@ -354,6 +364,7 @@ CUSTOM_CSS = '''
     flex-direction: row !important;
     gap: 14px !important;
     margin-top: 20px !important;
+    margin-bottom: 20px !important;
 }
 .action-row button, .action-row a {
     flex: 1 1 0 !important;
