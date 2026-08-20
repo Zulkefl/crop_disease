@@ -166,6 +166,23 @@ CUSTOM_CSS = '''
     scrollbar-color: #388e3c #121814;
 }
 
+/* Scrollbar Customization for Chrome/Edge/Safari */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #121814;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb {
+    background: #388e3c;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #81c784;
+}
+
 .gradio-container {
     max-width: 1280px !important;
     margin: 0 auto !important;
@@ -225,9 +242,7 @@ CUSTOM_CSS = '''
     margin-left: 6px;
 }
 
-/* ---------------------------------------------------------------------------
-   Step 1 Pointer Cursor & Container Fixes
-   --------------------------------------------------------------------------- */
+/* Step 1 Pointer Cursor & Container Fixes */
 #crop-select-wrap, 
 #crop-select-wrap * {
     cursor: pointer !important;
@@ -283,7 +298,8 @@ CUSTOM_CSS = '''
     border-radius: 12px;
     padding: 20px;
     min-height: 420px;
-    height: 100%;
+    max-height: 520px;
+    overflow-y: auto;
     box-shadow: 0 4px 14px rgba(0,0,0,0.25);
     display: flex;
     flex-direction: column;
@@ -329,6 +345,8 @@ CUSTOM_CSS = '''
     border-radius: 12px !important;
     background: #161e17 !important;
     height: 100% !important;
+    max-height: 520px;
+    overflow-y: auto;
 }
 
 .action-row {
