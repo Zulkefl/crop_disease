@@ -3,6 +3,7 @@ import json
 import re
 import time
 import uuid
+from datetime import datetime, timezone, timedelta
 
 import pdfplumber
 import gradio as gr
@@ -55,6 +56,11 @@ BASKERVILLE_BOLD_PATH = os.path.join(FONTS_DIR, 'LibreBaskerville-Bold.ttf')
 BASKERVILLE_ITALIC_PATH = os.path.join(FONTS_DIR, 'LibreBaskerville-Italic.ttf')
 REPORTS_DIR = '/tmp/crop_disease_reports'
 os.makedirs(REPORTS_DIR, exist_ok=True)
+
+# Pakistan Standard Time (UTC+5, no DST) — used for the "Generated on"
+# timestamp in the PDF report, since the server itself typically runs on
+# UTC and farmers reading the report expect local Pakistan time.
+PKT = timezone(timedelta(hours=5))
 
 
 # ---------------------------------------------------------------------------
@@ -693,7 +699,7 @@ def build_pdf_report(result, pil_image, crop_choice, crop_name_ur):
 
     pdf.set_font(en_font, '', 10)
     pdf.set_text_color(90, 90, 90)
-    pdf.cell(0, 6, time.strftime('Generated on %Y-%m-%d %H:%M'), ln=True, align='C')
+    pdf.cell(0, 6, datetime.now(PKT).strftime('Generated on %Y-%m-%d %H:%M PKT'), ln=True, align='C')
     pdf.ln(4)
     pdf.set_draw_color(200, 200, 200)
     pdf.line(pdf.l_margin, pdf.get_y(), pdf.w - pdf.r_margin, pdf.get_y())
@@ -904,7 +910,7 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
         gr.HTML(
             '<div class="field-label">'
             '<span class="field-label-en">Step 1: Select your crop (required)</span>'
-            '<span class="field-label-ur"> — اپنی فصل منتخب کریں</span>'
+            '<span class="field-label-ur"> اپنی فصل منتخب کریں</span>'
             '</div>'
         )
         crop_dropdown = gr.Dropdown(choices=CROP_CHOICES, value=None, show_label=False)
