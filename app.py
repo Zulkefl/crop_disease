@@ -154,13 +154,11 @@ CROP_NAME_UR = {
     'Bajra': 'باجرہ', 'Chili': 'مرچ', 'Jowar': 'جوار', 'Turmeric': 'ہلدی',
 }
 
-# Clean choice formatting using em-dash to prevent BIDI algorithm character flipping
 CROP_CHOICES = [(f'{crop}  —  {CROP_NAME_UR[crop]}', crop) for crop in ALL_CROPS]
 
 CUSTOM_CSS = '''
 @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
 
-/* Global Font & Professional Theme */
 *, html, body, .gradio-container, .gradio-container * {
     font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
     scrollbar-width: auto;
@@ -173,9 +171,7 @@ CUSTOM_CSS = '''
     background-color: #121814 !important;
 }
 
-/* ---------------------------------------------------------------------------
-   Separate Dual-Language "How to Use" Bar
-   --------------------------------------------------------------------------- */
+/* How to Use Box */
 .how-to-use-container {
     display: flex;
     flex-direction: row;
@@ -229,8 +225,13 @@ CUSTOM_CSS = '''
 }
 
 /* ---------------------------------------------------------------------------
-   Step 1 Dropdown Container Fixes
+   Step 1 Pointer Cursor & Container Fixes
    --------------------------------------------------------------------------- */
+#crop-select-wrap, 
+#crop-select-wrap * {
+    cursor: pointer !important;
+}
+
 #crop-select-wrap {
     max-width: 600px;
     margin: 0 auto 16px auto;
@@ -246,7 +247,9 @@ CUSTOM_CSS = '''
 
 #crop-select-wrap select, 
 #crop-select-wrap input, 
-#crop-select-wrap .single-select {
+#crop-select-wrap .single-select,
+#crop-select-wrap .wrap-inner,
+#crop-select-wrap .options {
     font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
     font-size: 1.05rem !important;
     color: #ffffff !important;
@@ -258,9 +261,7 @@ CUSTOM_CSS = '''
     unicode-bidi: plaintext !important;
 }
 
-/* ---------------------------------------------------------------------------
-   3-Column Strict Horizontal Layout
-   --------------------------------------------------------------------------- */
+/* 3-Column Layout */
 .three-col-row {
     display: flex !important;
     flex-direction: row !important;
@@ -288,7 +289,6 @@ CUSTOM_CSS = '''
     box-sizing: border-box;
 }
 
-/* Urdu Column Typography */
 .urdu-block {
     direction: rtl !important;
     text-align: right !important;
@@ -307,7 +307,6 @@ CUSTOM_CSS = '''
     padding-bottom: 10px;
 }
 
-/* English Column Typography */
 .en-block {
     direction: ltr !important;
     text-align: left !important;
@@ -324,7 +323,6 @@ CUSTOM_CSS = '''
     padding-bottom: 10px;
 }
 
-/* Step 2 Image Box */
 #crop-image-box {
     border: 2px dashed #388e3c !important;
     border-radius: 12px !important;
@@ -332,7 +330,6 @@ CUSTOM_CSS = '''
     height: 100% !important;
 }
 
-/* Action Button Row */
 .action-row {
     display: flex !important;
     flex-direction: row !important;
@@ -346,6 +343,7 @@ CUSTOM_CSS = '''
     font-weight: 600 !important;
     border-radius: 8px !important;
     transition: all 0.2s ease !important;
+    cursor: pointer !important;
 }
 
 .btn-submit {
@@ -367,9 +365,6 @@ CUSTOM_CSS = '''
     border-color: #81c784 !important;
 }
 
-/* ---------------------------------------------------------------------------
-   Card-Embedded Loader Styles
-   --------------------------------------------------------------------------- */
 .card-loader-container {
     display: flex;
     flex-direction: column;
@@ -404,53 +399,9 @@ CUSTOM_CSS = '''
 }
 
 @keyframes loader-combined {
-    0% {
-        transform: rotate(90deg);
-        box-shadow:
-            0 6px 12px 0 #81c784 inset,
-            0 12px 18px 0 #388e3c inset,
-            0 36px 36px 0 #1b5e20 inset,
-            0 0 3px 1.2px rgba(129, 199, 132, 0.3),
-            0 0 6px 1.8px rgba(56, 142, 60, 0.2);
-    }
-    25% {
-        transform: rotate(180deg);
-        box-shadow:
-            0 6px 12px 0 #a5d6a7 inset,
-            0 12px 18px 0 #81c784 inset,
-            0 36px 36px 0 #2e7d32 inset,
-            0 0 6px 2.4px rgba(129, 199, 132, 0.3),
-            0 0 12px 3.6px rgba(56, 142, 60, 0.2),
-            0 0 18px 6px rgba(27, 94, 32, 0.15);
-    }
-    50% {
-        transform: rotate(270deg);
-        box-shadow:
-            0 6px 12px 0 #66bb6a inset,
-            0 12px 6px 0 #388e3c inset,
-            0 24px 36px 0 #1b5e20 inset,
-            0 0 3px 1.2px rgba(129, 199, 132, 0.3),
-            0 0 6px 1.8px rgba(56, 142, 60, 0.2);
-    }
-    75% {
-        transform: rotate(360deg);
-        box-shadow:
-            0 6px 12px 0 #81c784 inset,
-            0 12px 18px 0 #2e7d32 inset,
-            0 36px 36px 0 #1b5e20 inset,
-            0 0 6px 2.4px rgba(129, 199, 132, 0.3),
-            0 0 12px 3.6px rgba(56, 142, 60, 0.2),
-            0 0 18px 6px rgba(27, 94, 32, 0.15);
-    }
-    100% {
-        transform: rotate(450deg);
-        box-shadow:
-            0 6px 12px 0 #81c784 inset,
-            0 12px 18px 0 #388e3c inset,
-            0 36px 36px 0 #1b5e20 inset,
-            0 0 3px 1.2px rgba(129, 199, 132, 0.3),
-            0 0 6px 1.8px rgba(56, 142, 60, 0.2);
-    }
+    0% { transform: rotate(90deg); box-shadow: 0 6px 12px 0 #81c784 inset, 0 12px 18px 0 #388e3c inset, 0 36px 36px 0 #1b5e20 inset; }
+    50% { transform: rotate(270deg); box-shadow: 0 6px 12px 0 #66bb6a inset, 0 12px 6px 0 #388e3c inset, 0 24px 36px 0 #1b5e20 inset; }
+    100% { transform: rotate(450deg); box-shadow: 0 6px 12px 0 #81c784 inset, 0 12px 18px 0 #388e3c inset, 0 36px 36px 0 #1b5e20 inset; }
 }
 
 .loader-text-en {
@@ -472,7 +423,7 @@ CUSTOM_CSS = '''
 
 @keyframes loader-pulse {
     0%, 100% { opacity: 0.5; transform: scale(0.98); }
-    50% { opacity: 1; transform: scale(1.02); text-shadow: 0 0 8px rgba(255,255,255,0.6); }
+    50% { opacity: 1; transform: scale(1.02); }
 }
 '''
 
@@ -611,9 +562,9 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         pdf.image(temp_img_path, x=70, w=70)
         pdf.ln(6)
 
-    disease_en = result.get('disease_name_en', 'N/A')
-    symptoms_en = result.get('symptoms_en', 'N/A')
-    diagnosis_en = result.get('diagnosis_en', 'N/A')
+    disease_en = result.get('disease_name_en', 'Healthy' if not result.get('has_disease') else 'Unknown')
+    symptoms_en = result.get('symptoms_en', 'None')
+    diagnosis_en = result.get('diagnosis_en', 'None')
 
     pdf.set_font(en_font, 'B', 12)
     pdf.cell(0, 7, f'Crop: {crop_name} | Disease: {disease_en}', ln=True)
@@ -622,16 +573,26 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.ln(6)
 
     if os.path.isfile(URDU_FONT_PATH):
-        disease_ur = result.get('disease_name_ur', 'دستیاب نہیں')
-        symptoms_ur = result.get('symptoms_ur', 'دستیاب نہیں')
-        diagnosis_ur = result.get('diagnosis_ur', 'دستیاب نہیں')
+        disease_ur = result.get('disease_name_ur', 'صحت مند' if not result.get('has_disease') else 'نامعلوم')
+        symptoms_ur = result.get('symptoms_ur', 'کوئی نہیں')
+        diagnosis_ur = result.get('diagnosis_ur', 'کوئی نہیں')
 
         pdf.set_font('UrduFont', '', 12)
         ur_text = f'فصل: {crop_name_ur} | تشخیص: {disease_ur}\n\nعلامات: {symptoms_ur}\n\nتجویز: {diagnosis_ur}'
         formatted_text = ur_text if shaping_enabled else shape_urdu_for_pdf(ur_text)
         pdf.multi_cell(0, 7, formatted_text, align='R')
 
-    filename = f"crop_report_{int(time.time())}.pdf"
+    if not result.get('has_disease', False):
+        disease_label = "Healthy"
+    elif not result.get('image_matches_selected_crop', True):
+        disease_label = "Mismatch"
+    else:
+        disease_label = disease_en
+
+    raw_name = f"{crop_name}_{disease_label}"
+    sanitized_name = re.sub(r'[^a-zA-Z0-9_\-]', '_', raw_name)
+    filename = f"{re.sub(r'_+', '_', sanitized_name).strip('_')}.pdf"
+
     out_path = os.path.join(REPORTS_DIR, filename)
     pdf.output(out_path)
     return out_path
@@ -701,7 +662,6 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
     )
 
-    # Clean, Separated Dual-Language Instructions
     gr.HTML(
         "<div class='how-to-use-container'>"
         "  <div class='how-to-use-en'>"
@@ -716,7 +676,6 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         "</div>"
     )
 
-    # Step 1: Dropdown Selection with clear styling
     with gr.Row():
         with gr.Column(scale=1):
             pass
@@ -730,7 +689,6 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         with gr.Column(scale=1):
             pass
 
-    # Step 2: 3-Column Layout
     with gr.Row(elem_classes=["three-col-row"]):
         with gr.Column(scale=1):
             en_output = gr.HTML(value=init_en)
@@ -745,13 +703,11 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         with gr.Column(scale=1):
             ur_output = gr.HTML(value=init_ur)
 
-    # Step 3: Action Buttons
     with gr.Row(elem_classes=["action-row"]):
         submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
         clear_btn = gr.Button("Clear / صاف کریں", elem_classes=["btn-neutral"])
         pdf_download_btn = gr.DownloadButton("Download PDF 📄", elem_classes=["btn-neutral"], interactive=False)
 
-    # Event Wiring
     submit_btn.click(
         fn=process_diagnosis,
         inputs=[crop_image, crop_dropdown],
