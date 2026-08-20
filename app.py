@@ -188,23 +188,32 @@ CUSTOM_CSS = '''
     box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
 }
 
-/* 3-Column Layout */
+/* 3-Column Strict Horizontal Side-by-Side Layout */
 .three-col-row {
     display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
     align-items: stretch !important;
-    gap: 18px !important;
+    gap: 16px !important;
+    width: 100% !important;
+}
+
+.three-col-row > div {
+    min-width: 0 !important; /* Overrides Gradio default column wrap */
+    flex: 1 1 0 !important;
 }
 
 .result-card {
     background: #1b241e;
     border: 1.5px solid #2e4032;
     border-radius: 12px;
-    padding: 22px;
+    padding: 20px;
     min-height: 420px;
     height: 100%;
     box-shadow: 0 4px 14px rgba(0,0,0,0.25);
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
 }
 
 /* Urdu Column RTL Typography */
@@ -213,7 +222,7 @@ CUSTOM_CSS = '''
     text-align: right !important;
     font-family: 'Noto Nastaliq Urdu', serif !important;
     line-height: 2.3 !important;
-    font-size: 1.05rem;
+    font-size: 1.02rem;
     color: #e4ebe5;
 }
 .urdu-block h3 {
@@ -221,7 +230,7 @@ CUSTOM_CSS = '''
     direction: rtl !important;
     color: #81c784 !important;
     margin-top: 0;
-    font-size: 1.35rem;
+    font-size: 1.3rem;
     border-bottom: 1px solid #2e4032;
     padding-bottom: 10px;
 }
@@ -238,7 +247,7 @@ CUSTOM_CSS = '''
 .en-block h3 {
     color: #81c784 !important;
     margin-top: 0;
-    font-size: 1.35rem;
+    font-size: 1.3rem;
     border-bottom: 1px solid #2e4032;
     padding-bottom: 10px;
 }
@@ -248,9 +257,10 @@ CUSTOM_CSS = '''
     border: 2px dashed #388e3c !important;
     border-radius: 12px !important;
     background: #161e17 !important;
+    height: 100% !important;
 }
 
-/* Action Button Row - Professional Emerald Colors */
+/* Action Button Row */
 .action-row {
     display: flex !important;
     flex-direction: row !important;
@@ -286,7 +296,7 @@ CUSTOM_CSS = '''
 }
 
 /* ---------------------------------------------------------------------------
-   Card-Embedded Custom Loader Styles
+   Card-Embedded Compact Loader
    --------------------------------------------------------------------------- */
 .card-loader-container {
     display: flex;
@@ -294,7 +304,7 @@ CUSTOM_CSS = '''
     align-items: center;
     justify-content: center;
     flex-grow: 1;
-    min-height: 280px;
+    min-height: 250px;
     width: 100%;
 }
 
@@ -303,11 +313,8 @@ CUSTOM_CSS = '''
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 170px;
-    height: 170px;
-    font-size: 1.05em;
-    font-weight: 400;
-    color: #ffffff;
+    width: 145px;
+    height: 145px;
     border-radius: 50%;
     user-select: none;
 }
@@ -374,40 +381,26 @@ CUSTOM_CSS = '''
     }
 }
 
-.loader-letter {
-    display: inline-block;
-    opacity: 0.4;
-    transform: translateY(0);
-    animation: loader-letter-anim 2.4s infinite;
+.loader-text-en {
     z-index: 1;
+    font-size: 0.92rem;
+    color: #ffffff;
+    font-family: 'Libre Baskerville', serif !important;
+    animation: loader-pulse 1.8s infinite ease-in-out;
 }
 
-.loader-letter:nth-child(1) { animation-delay: 0s; }
-.loader-letter:nth-child(2) { animation-delay: 0.1s; }
-.loader-letter:nth-child(3) { animation-delay: 0.2s; }
-.loader-letter:nth-child(4) { animation-delay: 0.3s; }
-.loader-letter:nth-child(5) { animation-delay: 0.4s; }
-.loader-letter:nth-child(6) { animation-delay: 0.5s; }
-.loader-letter:nth-child(7) { animation-delay: 0.6s; }
-.loader-letter:nth-child(8) { animation-delay: 0.7s; }
-.loader-letter:nth-child(9) { animation-delay: 0.8s; }
-.loader-letter:nth-child(10) { animation-delay: 0.9s; }
-.loader-letter:nth-child(11) { animation-delay: 1s; }
-.loader-letter:nth-child(12) { animation-delay: 1.1s; }
+.loader-text-ur {
+    z-index: 1;
+    font-size: 1rem;
+    color: #ffffff;
+    font-family: 'Noto Nastaliq Urdu', serif !important;
+    direction: rtl;
+    animation: loader-pulse 1.8s infinite ease-in-out;
+}
 
-@keyframes loader-letter-anim {
-    0%, 100% {
-        opacity: 0.4;
-        transform: translateY(0);
-    }
-    20% {
-        opacity: 1;
-        text-shadow: #e8f5e9 0 0 6px;
-    }
-    40% {
-        opacity: 0.7;
-        transform: translateY(0);
-    }
+@keyframes loader-pulse {
+    0%, 100% { opacity: 0.5; transform: scale(0.98); }
+    50% { opacity: 1; transform: scale(1.02); text-shadow: 0 0 8px rgba(255,255,255,0.6); }
 }
 '''
 
@@ -418,13 +411,11 @@ def english_block(inner_html):
     return f'<div class="result-card en-block">{inner_html}</div>'
 
 def get_loader_html_en():
-    letters = ["A", "n", "a", "l", "y", "z", "i", "n", "g", ".", ".", "."]
-    spans = "".join([f'<span class="loader-letter">{c}</span>' for c in letters])
-    inner = f'''
+    inner = '''
     <h3>Analyzing Image...</h3>
     <div class="card-loader-container">
       <div class="loader-wrapper">
-        {spans}
+        <span class="loader-text-en">Analyzing...</span>
         <div class="loader-circle"></div>
       </div>
     </div>
@@ -432,13 +423,11 @@ def get_loader_html_en():
     return english_block(inner)
 
 def get_loader_html_ur():
-    letters = ["ت", "ج", "ز", "ی", "ہ", " ", "ج", "ا", "ر", "ی", ".", "."]
-    spans = "".join([f'<span class="loader-letter">{c if c != " " else "&nbsp;"}</span>' for c in letters])
-    inner = f'''
+    inner = '''
     <h3>تجزیہ ہو رہا ہے...</h3>
     <div class="card-loader-container">
       <div class="loader-wrapper">
-        {spans}
+        <span class="loader-text-ur">تجزیہ جاری ہے...</span>
         <div class="loader-circle"></div>
       </div>
     </div>
@@ -536,7 +525,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     else:
         en_font = 'Helvetica'
 
-    # Title Banner
     pdf.set_font(en_font, 'B', 18)
     pdf.cell(0, 10, 'Crop Health Diagnostic Report', ln=True, align='C')
     
@@ -545,14 +533,12 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.cell(0, 6, f'Generated on: {now_pkt}', ln=True, align='C')
     pdf.ln(4)
 
-    # Embedded Photo
     if pil_image:
         temp_img_path = os.path.join(REPORTS_DIR, f'temp_{uuid.uuid4().hex}.jpg')
         pil_image.save(temp_img_path)
         pdf.image(temp_img_path, x=70, w=70)
         pdf.ln(6)
 
-    # English Output Section
     disease_en = result.get('disease_name_en', 'N/A')
     symptoms_en = result.get('symptoms_en', 'N/A')
     diagnosis_en = result.get('diagnosis_en', 'N/A')
@@ -563,7 +549,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.multi_cell(0, 5, f'Symptoms: {symptoms_en}\n\nManagement: {diagnosis_en}')
     pdf.ln(6)
 
-    # Urdu Output Section
     if os.path.isfile(URDU_FONT_PATH):
         disease_ur = result.get('disease_name_ur', 'دستیاب نہیں')
         symptoms_ur = result.get('symptoms_ur', 'دستیاب نہیں')
@@ -601,7 +586,7 @@ def process_diagnosis(pil_image, crop_choice):
         )
         return
 
-    # Yield animated loaders in both left and right output cards
+    # Yield loaders directly into left and right side-by-side cards
     yield (
         get_loader_html_en(),
         get_loader_html_ur(),
@@ -645,7 +630,6 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
     )
 
-    # Quick Start Instructions
     gr.HTML(
         "<div style='text-align: center; background: #1b241e; border: 1px solid #2e4032; border-radius: 8px; padding: 10px 16px; margin: 8px auto 18px auto; max-width: 920px; color: #c8d6c9; font-size: 0.95rem;'>"
         "<b>How to Use / استعمال کا طریقہ:</b> &nbsp;&nbsp;"
@@ -669,7 +653,7 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         with gr.Column(scale=1):
             pass
 
-    # Step 2: 3-Column Side-by-Side Area
+    # Step 2: 3-Column Horizontal Layout
     with gr.Row(elem_classes=["three-col-row"]):
         with gr.Column(scale=1):
             en_output = gr.HTML(value=init_en)
@@ -684,7 +668,7 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         with gr.Column(scale=1):
             ur_output = gr.HTML(value=init_ur)
 
-    # Step 3: Action Buttons (Submit, Clear, Direct PDF Download Button)
+    # Step 3: Action Buttons
     with gr.Row(elem_classes=["action-row"]):
         submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
         clear_btn = gr.Button("Clear / صاف کریں", elem_classes=["btn-neutral"])
