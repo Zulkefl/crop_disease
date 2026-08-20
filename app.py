@@ -944,6 +944,27 @@ with gr.Blocks(title='Multi-Crop Disease Screener', fill_width=False) as demo:
         fn=on_download_click,
         inputs=[result_state],
         outputs=[download_btn],
+    ).then(
+        # gr.DownloadButton has a well-known quirk: the click that runs the
+        # Python function and the click that actually starts the browser
+        # download are treated as two separate events — so without this,
+        # the FIRST click only prepares the file (nothing downloads yet)
+        # and the user has to click a SECOND time to get the file, since by
+        # then the button's underlying <a download> link is finally ready.
+        # This .then() step runs right after the file value above has been
+        # applied to the page, and immediately fires that same download
+        # link programmatically — so one real click is all it takes.
+        fn=None,
+        inputs=None,
+        outputs=None,
+        js="""
+        () => {
+            const links = document.querySelectorAll('a[download]');
+            if (links.length) {
+                links[links.length - 1].click();
+            }
+        }
+        """,
     )
     clear_btn.click(
         fn=lambda: (None, None, '', '', None, gr.update(value=None)),
