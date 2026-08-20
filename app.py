@@ -158,85 +158,131 @@ CROP_CHOICES = [(f'{crop} ({CROP_NAME_UR[crop]})', crop) for crop in ALL_CROPS]
 CUSTOM_CSS = '''
 @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
 
-*, html, body, .gradio-container {
+/* Global Font & Professional Theme */
+*, html, body, .gradio-container, .gradio-container * {
+    font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
     scrollbar-width: auto;
-    scrollbar-color: #7cb342 #1a1a1a;
+    scrollbar-color: #388e3c #121814;
 }
 
 .gradio-container {
     max-width: 1280px !important;
     margin: 0 auto !important;
-    font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif;
+    background-color: #121814 !important;
 }
 
-/* 3-Column Layout & Equal Height Container */
+/* Step 1 Dropdown Selector Styling */
+#crop-select-wrap {
+    max-width: 520px;
+    margin: 0 auto 12px auto;
+}
+#crop-select-wrap label span, #crop-select-wrap input, #crop-select-wrap select {
+    font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
+    font-size: 1.05rem !important;
+    color: #f0f4f1 !important;
+}
+#crop-select-wrap > div, #crop-select-wrap .wrap {
+    background: #1b241e !important;
+    border: 1.5px solid #2e4032 !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
+}
+
+/* 3-Column Layout */
 .three-col-row {
     display: flex !important;
     align-items: stretch !important;
-    gap: 16px !important;
+    gap: 18px !important;
 }
 
 .result-card {
-    background: #232d21;
-    border: 1px solid #3d5238;
+    background: #1b241e;
+    border: 1.5px solid #2e4032;
     border-radius: 12px;
-    padding: 18px;
-    min-height: 380px;
+    padding: 22px;
+    min-height: 400px;
     height: 100%;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
 }
 
+/* Urdu Column RTL Typography */
 .urdu-block {
     direction: rtl !important;
     text-align: right !important;
     font-family: 'Noto Nastaliq Urdu', serif !important;
-    line-height: 2.2 !important;
+    line-height: 2.3 !important;
     font-size: 1.05rem;
-    color: #e2ebd8;
+    color: #e4ebe5;
 }
 .urdu-block h3 {
     text-align: right !important;
     direction: rtl !important;
-    color: #a5d76e;
+    color: #81c784 !important;
     margin-top: 0;
-    border-bottom: 1px solid #3d5238;
-    padding-bottom: 8px;
+    font-size: 1.35rem;
+    border-bottom: 1px solid #2e4032;
+    padding-bottom: 10px;
 }
 
+/* English Column Typography */
 .en-block {
     direction: ltr !important;
     text-align: left !important;
-    font-family: 'Libre Baskerville', Georgia, serif;
-    line-height: 1.7;
+    font-family: 'Libre Baskerville', Georgia, serif !important;
+    line-height: 1.8 !important;
     font-size: 0.98rem;
-    color: #e2ebd8;
+    color: #e4ebe5;
 }
 .en-block h3 {
-    color: #a5d76e;
+    color: #81c784 !important;
     margin-top: 0;
-    border-bottom: 1px solid #3d5238;
-    padding-bottom: 8px;
+    font-size: 1.35rem;
+    border-bottom: 1px solid #2e4032;
+    padding-bottom: 10px;
 }
 
-/* Unified Action Buttons Row */
+/* Step 2 Image Box */
+#crop-image-box {
+    border: 2px dashed #388e3c !important;
+    border-radius: 12px !important;
+    background: #161e17 !important;
+}
+
+/* Action Button Row - Professional Emerald Colors */
 .action-row {
     display: flex !important;
     flex-direction: row !important;
-    gap: 12px !important;
-    margin-top: 16px !important;
+    gap: 14px !important;
+    margin-top: 20px !important;
 }
-.action-row button {
+.action-row button, .action-row a {
     flex: 1 1 0 !important;
-    height: 48px !important;
-    font-size: 1.02rem !important;
+    height: 50px !important;
+    font-size: 1.05rem !important;
     font-weight: 600 !important;
     border-radius: 8px !important;
+    transition: all 0.2s ease !important;
 }
 
-#crop-image-box {
-    border: 2px dashed #7cb342 !important;
-    border-radius: 12px !important;
-    background: #1c261b !important;
+/* Submit Button: Emerald Green */
+.btn-submit {
+    background: linear-gradient(135deg, #2e7d32, #1b5e20) !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+.btn-submit:hover {
+    background: linear-gradient(135deg, #388e3c, #2e7d32) !important;
+}
+
+/* Clear & Download Buttons: Sleek Slate Green */
+.btn-neutral {
+    background: #253327 !important;
+    color: #e4ebe5 !important;
+    border: 1px solid #384d3b !important;
+}
+.btn-neutral:hover {
+    background: #2f4032 !important;
+    border-color: #81c784 !important;
 }
 '''
 
@@ -247,18 +293,34 @@ def english_block(inner_html):
     return f'<div class="result-card en-block">{inner_html}</div>'
 
 def format_initial_state():
-    en = english_block('<h3>Diagnosis Result (English)</h3><div>Upload a photo in Step 2 and click Submit to run diagnosis.</div>')
-    ur = urdu_block('<h3>تشخیص کا نتیجہ (اردو)</h3><div>مرحلہ 2 میں تصویر اپلوڈ کریں اور تشخیص کے لیے Submit پر کلک کریں۔</div>')
+    en = english_block('<h3>Diagnosis Result</h3><div>Upload a crop photo in Step 2 and click <b>Submit</b> to analyze disease.</div>')
+    ur = urdu_block('<h3>تشخیص کا نتیجہ</h3><div>مرحلہ 2 میں تصویر اپلوڈ کریں اور بیماری کی تشخیص کے لیے <b>تجزیہ کریں</b> پر کلک کریں۔</div>')
     return en, ur
 
 def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
-    en = english_block(f'<h3>⚠️ Mismatch Detected</h3><div>Photo does not match <b>{crop_name}</b>. It looks like <b>{likely_en or "another crop"}</b>.</div>')
-    ur = urdu_block(f'<h3>⚠️ غیر متعلقہ تصویر</h3><div>یہ تصویر <b>{crop_name_ur}</b> کی معلوم نہیں ہوتی۔ یہ <b>{likely_ur or likely_en or "کسی اور فصل"}</b> کی معلوم ہوتی ہے۔</div>')
+    en = english_block(f'''
+    <h3 style="color: #e57373 !important;">⚠️ Mismatch Detected</h3>
+    <p style="margin-bottom: 16px;"><b>Crop:</b> {crop_name}</p>
+    <p>Photo does not match <b>{crop_name}</b>. It appears to show <b>{likely_en or "a different crop"}</b>.</p>
+    ''')
+    ur = urdu_block(f'''
+    <h3 style="color: #e57373 !important;">⚠️ غیر متعلقہ تصویر</h3>
+    <p style="margin-bottom: 16px;"><b>فصل:</b> {crop_name_ur}</p>
+    <p>یہ تصویر <b>{crop_name_ur}</b> کی معلوم نہیں ہوتی۔ یہ <b>{likely_ur or likely_en or "کسی اور فصل"}</b> کی معلوم ہوتی ہے۔</p>
+    ''')
     return en, ur
 
 def format_healthy(crop_name, crop_name_ur):
-    en = english_block(f'<h3>✅ Healthy Crop</h3><div><b>{crop_name}</b> photo shows no visible signs of disease.</div>')
-    ur = urdu_block(f'<h3>✅ صحت مند فصل</h3><div><b>{crop_name_ur}</b> میں بیماری کی کوئی علامات نہیں ملی ہیں۔</div>')
+    en = english_block(f'''
+    <h3>✅ Healthy Crop</h3>
+    <p style="margin-bottom: 16px;"><b>Crop:</b> {crop_name}</p>
+    <p>The uploaded photo shows no visible signs of disease or infection.</p>
+    ''')
+    ur = urdu_block(f'''
+    <h3>✅ صحت مند فصل</h3>
+    <p style="margin-bottom: 16px;"><b>فصل:</b> {crop_name_ur}</p>
+    <p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>
+    ''')
     return en, ur
 
 def format_disease(result, crop_name, crop_name_ur):
@@ -269,8 +331,24 @@ def format_disease(result, crop_name, crop_name_ur):
     diagnosis_en = result.get('diagnosis_en', '')
     diagnosis_ur = result.get('diagnosis_ur', '')
 
-    en = english_block(f'<h3>⚠️ {disease_en}</h3><p><b>Crop:</b> {crop_name}</p><p><b>Symptoms:</b><br>{symptoms_en}</p><p><b>Management:</b><br>{diagnosis_en}</p>')
-    ur = urdu_block(f'<h3>⚠️ {disease_ur}</h3><p><b>فصل:</b> {crop_name_ur}</p><p><b>علامات:</b><br>{symptoms_ur}</p><p><b>تجویز کردہ علاج:</b><br>{diagnosis_ur}</p>')
+    # Enforced 1 full line space after Symptoms and Management
+    en = english_block(f'''
+    <h3>⚠️ {disease_en}</h3>
+    <p style="margin-bottom: 14px;"><b>Crop:</b> {crop_name}</p>
+    <p style="margin-bottom: 4px;"><b>Symptoms:</b></p>
+    <p style="margin-bottom: 18px; line-height: 1.8;">{symptoms_en}</p>
+    <p style="margin-bottom: 4px;"><b>Management:</b></p>
+    <p style="line-height: 1.8;">{diagnosis_en}</p>
+    ''')
+
+    ur = urdu_block(f'''
+    <h3>⚠️ {disease_ur}</h3>
+    <p style="margin-bottom: 14px;"><b>فصل:</b> {crop_name_ur}</p>
+    <p style="margin-bottom: 4px;"><b>علامات:</b></p>
+    <p style="margin-bottom: 18px; line-height: 2.3;">{symptoms_ur}</p>
+    <p style="margin-bottom: 4px;"><b>تجویز کردہ علاج:</b></p>
+    <p style="line-height: 2.3;">{diagnosis_ur}</p>
+    ''')
     return en, ur
 
 # ---------------------------------------------------------------------------
@@ -330,7 +408,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.set_font(en_font, 'B', 12)
     pdf.cell(0, 7, f'Crop: {crop_name} | Disease: {disease_en}', ln=True)
     pdf.set_font(en_font, '', 10)
-    pdf.multi_cell(0, 5, f'Symptoms: {symptoms_en}\nManagement: {diagnosis_en}')
+    pdf.multi_cell(0, 5, f'Symptoms: {symptoms_en}\n\nManagement: {diagnosis_en}')
     pdf.ln(6)
 
     # Urdu Output Section
@@ -340,7 +418,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         diagnosis_ur = result.get('diagnosis_ur', 'دستیاب نہیں')
 
         pdf.set_font('UrduFont', '', 12)
-        ur_text = f'فصل: {crop_name_ur} | تشخیص: {disease_ur}\nعلامات: {symptoms_ur}\nتجویز: {diagnosis_ur}'
+        ur_text = f'فصل: {crop_name_ur} | تشخیص: {disease_ur}\n\nعلامات: {symptoms_ur}\n\nتجویز: {diagnosis_ur}'
         formatted_text = ur_text if shaping_enabled else shape_urdu_for_pdf(ur_text)
         pdf.multi_cell(0, 7, formatted_text, align='R')
 
@@ -358,14 +436,14 @@ def process_diagnosis(pil_image, crop_choice):
             english_block('<div>Select a crop before submitting.</div>'),
             urdu_block('<div>براہ کرم فصل کا انتخاب کریں۔</div>'),
             None,
-            gr.update(visible=False)
+            gr.update(interactive=False)
         )
     if pil_image is None:
         return (
-            english_block('<div>Upload a crop photo.</div>'),
-            urdu_block('<div>براہ کرم تصویر اپلوڈ کریں۔</div>'),
+            english_block('<div>Upload a crop photo in Step 2.</div>'),
+            urdu_block('<div>براہ کرم فصل کی تصویر اپلوڈ کریں۔</div>'),
             None,
-            gr.update(visible=False)
+            gr.update(interactive=False)
         )
 
     try:
@@ -380,19 +458,19 @@ def process_diagnosis(pil_image, crop_choice):
             en, ur = format_disease(res, crop_choice, crop_ur)
 
         pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
-        return en, ur, res, gr.update(value=pdf_path, visible=True)
+        return en, ur, res, gr.update(value=pdf_path, interactive=True)
 
     except Exception as e:
         return (
             english_block(f'<div>Error processing image: {str(e)}</div>'),
             urdu_block('<div>تصویر کی پروسیسنگ میں خرابی پیش آئی۔</div>'),
             None,
-            gr.update(visible=False)
+            gr.update(interactive=False)
         )
 
 def clear_all():
     en, ur = format_initial_state()
-    return None, None, en, ur, None, gr.update(visible=False)
+    return ALL_CROPS[0], None, en, ur, None, gr.update(value=None, interactive=False)
 
 init_en, init_ur = format_initial_state()
 
@@ -400,11 +478,21 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     state_result = gr.State()
 
     gr.Markdown(
-        "<h1 style='text-align: center; color: #a5d76e; margin-bottom: 4px;'>🌿 Crop Health Diagnoser</h1>"
-        "<p style='text-align: center; color: #b0bec5; margin-top: 0;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
+        "<h1 style='text-align: center; color: #81c784; margin-bottom: 4px; font-size: 2.2rem;'>🌿 Crop Health Diagnoser</h1>"
+        "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
     )
 
-    # Step 1: Centered Dropdown
+    # Quick Start Instructions
+    gr.HTML(
+        "<div style='text-align: center; background: #1b241e; border: 1px solid #2e4032; border-radius: 8px; padding: 10px 16px; margin: 8px auto 18px auto; max-width: 920px; color: #c8d6c9; font-size: 0.95rem;'>"
+        "<b>How to Use / استعمال کا طریقہ:</b> &nbsp;&nbsp;"
+        "<b>1.</b> Select Crop / فصل کا انتخاب کریں &nbsp;&nbsp;➔&nbsp;&nbsp; "
+        "<b>2.</b> Upload Photo / تصویر اپلوڈ کریں &nbsp;&nbsp;➔&nbsp;&nbsp; "
+        "<b>3.</b> Click Submit / <b>تجزیہ کریں</b>"
+        "</div>"
+    )
+
+    # Step 1: Dropdown Selection
     with gr.Row():
         with gr.Column(scale=1):
             pass
@@ -433,32 +521,23 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         with gr.Column(scale=1):
             ur_output = gr.HTML(value=init_ur)
 
-    # Step 3: Equal-Width Single Button Row
+    # Step 3: Action Buttons (Submit, Clear, Direct PDF Download Button)
     with gr.Row(elem_classes=["action-row"]):
-        submit_btn = gr.Button("Submit / تجزیہ کریں", variant="primary")
-        clear_btn = gr.Button("Clear / صاف کریں", variant="secondary")
-        pdf_download_btn = gr.Button("Download PDF 📄", variant="secondary")
-
-    # Downloadable PDF File Slot
-    pdf_file_output = gr.File(label="Generated PDF Report", visible=False)
+        submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
+        clear_btn = gr.Button("Clear / صاف کریں", elem_classes=["btn-neutral"])
+        pdf_download_btn = gr.DownloadButton("Download PDF 📄", elem_classes=["btn-neutral"], interactive=False)
 
     # Event Wiring
     submit_btn.click(
         fn=process_diagnosis,
         inputs=[crop_image, crop_dropdown],
-        outputs=[en_output, ur_output, state_result, pdf_file_output],
+        outputs=[en_output, ur_output, state_result, pdf_download_btn],
     )
 
     clear_btn.click(
         fn=clear_all,
         inputs=[],
-        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_file_output],
-    )
-
-    pdf_download_btn.click(
-        fn=lambda path: path if path else None,
-        inputs=[pdf_file_output],
-        outputs=[pdf_file_output]
+        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn],
     )
 
 if __name__ == "__main__":
