@@ -200,9 +200,11 @@ CUSTOM_CSS = '''
     border: 1.5px solid #2e4032;
     border-radius: 12px;
     padding: 22px;
-    min-height: 400px;
+    min-height: 420px;
     height: 100%;
     box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+    display: flex;
+    flex-direction: column;
 }
 
 /* Urdu Column RTL Typography */
@@ -264,7 +266,6 @@ CUSTOM_CSS = '''
     transition: all 0.2s ease !important;
 }
 
-/* Submit Button: Emerald Green */
 .btn-submit {
     background: linear-gradient(135deg, #2e7d32, #1b5e20) !important;
     color: #ffffff !important;
@@ -274,7 +275,6 @@ CUSTOM_CSS = '''
     background: linear-gradient(135deg, #388e3c, #2e7d32) !important;
 }
 
-/* Clear & Download Buttons: Sleek Slate Green */
 .btn-neutral {
     background: #253327 !important;
     color: #e4ebe5 !important;
@@ -284,6 +284,131 @@ CUSTOM_CSS = '''
     background: #2f4032 !important;
     border-color: #81c784 !important;
 }
+
+/* ---------------------------------------------------------------------------
+   Card-Embedded Custom Loader Styles
+   --------------------------------------------------------------------------- */
+.card-loader-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-grow: 1;
+    min-height: 280px;
+    width: 100%;
+}
+
+.loader-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 170px;
+    height: 170px;
+    font-size: 1.05em;
+    font-weight: 400;
+    color: #ffffff;
+    border-radius: 50%;
+    user-select: none;
+}
+
+.loader-circle {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    background-color: transparent;
+    animation: loader-combined 2.3s linear infinite;
+    z-index: 0;
+}
+
+@keyframes loader-combined {
+    0% {
+        transform: rotate(90deg);
+        box-shadow:
+            0 6px 12px 0 #81c784 inset,
+            0 12px 18px 0 #388e3c inset,
+            0 36px 36px 0 #1b5e20 inset,
+            0 0 3px 1.2px rgba(129, 199, 132, 0.3),
+            0 0 6px 1.8px rgba(56, 142, 60, 0.2);
+    }
+    25% {
+        transform: rotate(180deg);
+        box-shadow:
+            0 6px 12px 0 #a5d6a7 inset,
+            0 12px 18px 0 #81c784 inset,
+            0 36px 36px 0 #2e7d32 inset,
+            0 0 6px 2.4px rgba(129, 199, 132, 0.3),
+            0 0 12px 3.6px rgba(56, 142, 60, 0.2),
+            0 0 18px 6px rgba(27, 94, 32, 0.15);
+    }
+    50% {
+        transform: rotate(270deg);
+        box-shadow:
+            0 6px 12px 0 #66bb6a inset,
+            0 12px 6px 0 #388e3c inset,
+            0 24px 36px 0 #1b5e20 inset,
+            0 0 3px 1.2px rgba(129, 199, 132, 0.3),
+            0 0 6px 1.8px rgba(56, 142, 60, 0.2);
+    }
+    75% {
+        transform: rotate(360deg);
+        box-shadow:
+            0 6px 12px 0 #81c784 inset,
+            0 12px 18px 0 #2e7d32 inset,
+            0 36px 36px 0 #1b5e20 inset,
+            0 0 6px 2.4px rgba(129, 199, 132, 0.3),
+            0 0 12px 3.6px rgba(56, 142, 60, 0.2),
+            0 0 18px 6px rgba(27, 94, 32, 0.15);
+    }
+    100% {
+        transform: rotate(450deg);
+        box-shadow:
+            0 6px 12px 0 #81c784 inset,
+            0 12px 18px 0 #388e3c inset,
+            0 36px 36px 0 #1b5e20 inset,
+            0 0 3px 1.2px rgba(129, 199, 132, 0.3),
+            0 0 6px 1.8px rgba(56, 142, 60, 0.2);
+    }
+}
+
+.loader-letter {
+    display: inline-block;
+    opacity: 0.4;
+    transform: translateY(0);
+    animation: loader-letter-anim 2.4s infinite;
+    z-index: 1;
+}
+
+.loader-letter:nth-child(1) { animation-delay: 0s; }
+.loader-letter:nth-child(2) { animation-delay: 0.1s; }
+.loader-letter:nth-child(3) { animation-delay: 0.2s; }
+.loader-letter:nth-child(4) { animation-delay: 0.3s; }
+.loader-letter:nth-child(5) { animation-delay: 0.4s; }
+.loader-letter:nth-child(6) { animation-delay: 0.5s; }
+.loader-letter:nth-child(7) { animation-delay: 0.6s; }
+.loader-letter:nth-child(8) { animation-delay: 0.7s; }
+.loader-letter:nth-child(9) { animation-delay: 0.8s; }
+.loader-letter:nth-child(10) { animation-delay: 0.9s; }
+.loader-letter:nth-child(11) { animation-delay: 1s; }
+.loader-letter:nth-child(12) { animation-delay: 1.1s; }
+
+@keyframes loader-letter-anim {
+    0%, 100% {
+        opacity: 0.4;
+        transform: translateY(0);
+    }
+    20% {
+        opacity: 1;
+        text-shadow: #e8f5e9 0 0 6px;
+    }
+    40% {
+        opacity: 0.7;
+        transform: translateY(0);
+    }
+}
 '''
 
 def urdu_block(inner_html):
@@ -291,6 +416,34 @@ def urdu_block(inner_html):
 
 def english_block(inner_html):
     return f'<div class="result-card en-block">{inner_html}</div>'
+
+def get_loader_html_en():
+    letters = ["A", "n", "a", "l", "y", "z", "i", "n", "g", ".", ".", "."]
+    spans = "".join([f'<span class="loader-letter">{c}</span>' for c in letters])
+    inner = f'''
+    <h3>Analyzing Image...</h3>
+    <div class="card-loader-container">
+      <div class="loader-wrapper">
+        {spans}
+        <div class="loader-circle"></div>
+      </div>
+    </div>
+    '''
+    return english_block(inner)
+
+def get_loader_html_ur():
+    letters = ["ت", "ج", "ز", "ی", "ہ", " ", "ج", "ا", "ر", "ی", ".", "."]
+    spans = "".join([f'<span class="loader-letter">{c if c != " " else "&nbsp;"}</span>' for c in letters])
+    inner = f'''
+    <h3>تجزیہ ہو رہا ہے...</h3>
+    <div class="card-loader-container">
+      <div class="loader-wrapper">
+        {spans}
+        <div class="loader-circle"></div>
+      </div>
+    </div>
+    '''
+    return urdu_block(inner)
 
 def format_initial_state():
     en = english_block('<h3>Diagnosis Result</h3><div>Upload a crop photo in Step 2 and click <b>Submit</b> to analyze disease.</div>')
@@ -331,7 +484,6 @@ def format_disease(result, crop_name, crop_name_ur):
     diagnosis_en = result.get('diagnosis_en', '')
     diagnosis_ur = result.get('diagnosis_ur', '')
 
-    # Enforced 1 full line space after Symptoms and Management
     en = english_block(f'''
     <h3>⚠️ {disease_en}</h3>
     <p style="margin-bottom: 14px;"><b>Crop:</b> {crop_name}</p>
@@ -419,126 +571,4 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
         pdf.set_font('UrduFont', '', 12)
         ur_text = f'فصل: {crop_name_ur} | تشخیص: {disease_ur}\n\nعلامات: {symptoms_ur}\n\nتجویز: {diagnosis_ur}'
-        formatted_text = ur_text if shaping_enabled else shape_urdu_for_pdf(ur_text)
-        pdf.multi_cell(0, 7, formatted_text, align='R')
-
-    filename = f"crop_report_{int(time.time())}.pdf"
-    out_path = os.path.join(REPORTS_DIR, filename)
-    pdf.output(out_path)
-    return out_path
-
-# ---------------------------------------------------------------------------
-# Gradio App Assembly
-# ---------------------------------------------------------------------------
-def process_diagnosis(pil_image, crop_choice):
-    if not crop_choice:
-        return (
-            english_block('<div>Select a crop before submitting.</div>'),
-            urdu_block('<div>براہ کرم فصل کا انتخاب کریں۔</div>'),
-            None,
-            gr.update(interactive=False)
-        )
-    if pil_image is None:
-        return (
-            english_block('<div>Upload a crop photo in Step 2.</div>'),
-            urdu_block('<div>براہ کرم فصل کی تصویر اپلوڈ کریں۔</div>'),
-            None,
-            gr.update(interactive=False)
-        )
-
-    try:
-        res = diagnose_crop_image(pil_image, crop_choice)
-        crop_ur = CROP_NAME_UR.get(crop_choice, crop_choice)
-
-        if not res.get('image_matches_selected_crop', True):
-            en, ur = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'))
-        elif not res.get('has_disease', False):
-            en, ur = format_healthy(crop_choice, crop_ur)
-        else:
-            en, ur = format_disease(res, crop_choice, crop_ur)
-
-        pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
-        return en, ur, res, gr.update(value=pdf_path, interactive=True)
-
-    except Exception as e:
-        return (
-            english_block(f'<div>Error processing image: {str(e)}</div>'),
-            urdu_block('<div>تصویر کی پروسیسنگ میں خرابی پیش آئی۔</div>'),
-            None,
-            gr.update(interactive=False)
-        )
-
-def clear_all():
-    en, ur = format_initial_state()
-    return ALL_CROPS[0], None, en, ur, None, gr.update(value=None, interactive=False)
-
-init_en, init_ur = format_initial_state()
-
-with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
-    state_result = gr.State()
-
-    gr.Markdown(
-        "<h1 style='text-align: center; color: #81c784; margin-bottom: 4px; font-size: 2.2rem;'>🌿 Crop Health Diagnoser</h1>"
-        "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
-    )
-
-    # Quick Start Instructions
-    gr.HTML(
-        "<div style='text-align: center; background: #1b241e; border: 1px solid #2e4032; border-radius: 8px; padding: 10px 16px; margin: 8px auto 18px auto; max-width: 920px; color: #c8d6c9; font-size: 0.95rem;'>"
-        "<b>How to Use / استعمال کا طریقہ:</b> &nbsp;&nbsp;"
-        "<b>1.</b> Select Crop / فصل کا انتخاب کریں &nbsp;&nbsp;➔&nbsp;&nbsp; "
-        "<b>2.</b> Upload Photo / تصویر اپلوڈ کریں &nbsp;&nbsp;➔&nbsp;&nbsp; "
-        "<b>3.</b> Click Submit / <b>تجزیہ کریں</b>"
-        "</div>"
-    )
-
-    # Step 1: Dropdown Selection
-    with gr.Row():
-        with gr.Column(scale=1):
-            pass
-        with gr.Column(scale=2, elem_id="crop-select-wrap"):
-            crop_dropdown = gr.Dropdown(
-                choices=CROP_CHOICES,
-                value=ALL_CROPS[0],
-                label="Step 1: Select Crop / مرحلہ 1: فصل منتخب کریں",
-                interactive=True,
-            )
-        with gr.Column(scale=1):
-            pass
-
-    # Step 2: 3-Column Side-by-Side Area
-    with gr.Row(elem_classes=["three-col-row"]):
-        with gr.Column(scale=1):
-            en_output = gr.HTML(value=init_en)
-
-        with gr.Column(scale=1):
-            crop_image = gr.Image(
-                type="pil",
-                label="Step 2: Upload Crop Photo / مرحلہ 2: تصویر اپلوڈ کریں",
-                elem_id="crop-image-box",
-            )
-
-        with gr.Column(scale=1):
-            ur_output = gr.HTML(value=init_ur)
-
-    # Step 3: Action Buttons (Submit, Clear, Direct PDF Download Button)
-    with gr.Row(elem_classes=["action-row"]):
-        submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
-        clear_btn = gr.Button("Clear / صاف کریں", elem_classes=["btn-neutral"])
-        pdf_download_btn = gr.DownloadButton("Download PDF 📄", elem_classes=["btn-neutral"], interactive=False)
-
-    # Event Wiring
-    submit_btn.click(
-        fn=process_diagnosis,
-        inputs=[crop_image, crop_dropdown],
-        outputs=[en_output, ur_output, state_result, pdf_download_btn],
-    )
-
-    clear_btn.click(
-        fn=clear_all,
-        inputs=[],
-        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn],
-    )
-
-if __name__ == "__main__":
-    demo.launch()
+        formatted
