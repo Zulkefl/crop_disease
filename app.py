@@ -34,7 +34,8 @@ PDF_CROPS = {
     'Turmeric': 'reference_docs/turmeric_diseases_field_guide.pdf',
 }
 
-ALL_CROPS = list(PDF_CROPS.keys())
+# Sorted alphabetically
+ALL_CROPS = sorted(list(PDF_CROPS.keys()))
 MODEL = 'gemini-3.6-flash'
 
 client = genai.Client(api_key=os.environ.get('GEMINI_API_KEY', ''))
@@ -169,6 +170,7 @@ CUSTOM_CSS = '''
     max-width: 1280px !important;
     margin: 0 auto !important;
     background-color: #121814 !important;
+    padding: 10px !important;
 }
 
 /* How to Use Box */
@@ -224,9 +226,7 @@ CUSTOM_CSS = '''
     margin-left: 6px;
 }
 
-/* ---------------------------------------------------------------------------
-   Step 1 Pointer Cursor & Container Fixes
-   --------------------------------------------------------------------------- */
+/* Step 1 Pointer Cursor & Select Box */
 #crop-select-wrap, 
 #crop-select-wrap * {
     cursor: pointer !important;
@@ -261,7 +261,7 @@ CUSTOM_CSS = '''
     unicode-bidi: plaintext !important;
 }
 
-/* 3-Column Layout */
+/* Desktop 3-Column Layout */
 .three-col-row {
     display: flex !important;
     flex-direction: row !important;
@@ -424,6 +424,57 @@ CUSTOM_CSS = '''
 @keyframes loader-pulse {
     0%, 100% { opacity: 0.5; transform: scale(0.98); }
     50% { opacity: 1; transform: scale(1.02); }
+}
+
+/* ---------------------------------------------------------------------------
+   Mobile Responsive Rules
+   --------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+    .how-to-use-container {
+        flex-direction: column !important;
+        padding: 12px 16px !important;
+        gap: 10px !important;
+    }
+
+    .how-to-use-en, .how-to-use-ur {
+        text-align: center !important;
+        width: 100% !important;
+    }
+
+    .how-to-use-divider {
+        width: 100% !important;
+        height: 1.5px !important;
+        align-self: auto !important;
+    }
+
+    #crop-select-wrap {
+        max-width: 100% !important;
+        width: 100% !important;
+    }
+
+    .three-col-row {
+        flex-direction: column !important;
+        gap: 16px !important;
+    }
+
+    /* Mobile view order: Step 2 image upload first, then results below */
+    .three-col-row > div:nth-child(1) { order: 2 !important; }
+    .three-col-row > div:nth-child(2) { order: 1 !important; }
+    .three-col-row > div:nth-child(3) { order: 3 !important; }
+
+    .result-card {
+        min-height: auto !important;
+        padding: 16px !important;
+    }
+
+    .action-row {
+        flex-direction: column !important;
+        gap: 10px !important;
+    }
+
+    .action-row button, .action-row a {
+        width: 100% !important;
+    }
 }
 '''
 
