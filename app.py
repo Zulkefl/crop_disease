@@ -45,6 +45,7 @@ URDU_FONT_PATH = os.path.join(FONTS_DIR, 'NotoNastaliqUrdu-Regular.ttf')
 BASKERVILLE_REGULAR_PATH = os.path.join(FONTS_DIR, 'LibreBaskerville-Regular.ttf')
 BASKERVILLE_BOLD_PATH = os.path.join(FONTS_DIR, 'LibreBaskerville-Bold.ttf')
 BASKERVILLE_ITALIC_PATH = os.path.join(FONTS_DIR, 'LibreBaskerville-Italic.ttf')
+
 REPORTS_DIR = '/tmp/crop_disease_reports'
 os.makedirs(REPORTS_DIR, exist_ok=True)
 LOG_PATH = '/tmp/crop_disease_reports/diagnosis_log.jsonl'
@@ -54,21 +55,21 @@ PKT = timezone(timedelta(hours=5))
 # ---------------------------------------------------------------------------
 # Text-to-Speech (TTS) Setup
 # ---------------------------------------------------------------------------
-LOADING_ANNOUNCEMENT_TEXT = "Your crop photo is currently being analyzed by our diagnostic model. We will provide your output in just a moment."
+LOADING_ANNOUNCEMENT_TEXT = "Your crop photo is being analyzed by our AI diagnostic model. We will provide your output in just a moment."
 LOADING_AUDIO_PATH = os.path.join(REPORTS_DIR, 'loading_announcement.mp3')
 
 def pregenerate_loading_audio():
-    """Pre-renders loading announcement audio at normal speed to avoid runtime delay."""
+    """Pre-renders loading announcement audio at normal speed."""
     try:
         tts = gTTS(text=LOADING_ANNOUNCEMENT_TEXT, lang='en', slow=False)
         tts.save(LOADING_AUDIO_PATH)
     except Exception as e:
-        print(f"Warning: Could not pre-generate loading announcement audio: {e}")
+        print(f"Warning: Could not pre-generate loading audio: {e}")
 
 pregenerate_loading_audio()
 
 def create_tts_audio(text, lang='en'):
-    """Generates an MP3 file at normal speech rate for output cards."""
+    """Generates MP3 audio at normal speed for diagnosis results."""
     if not text or not text.strip():
         return None
     try:
@@ -77,7 +78,7 @@ def create_tts_audio(text, lang='en'):
         tts.save(filepath)
         return filepath
     except Exception as e:
-        print(f"TTS Generation Error ({lang}): {e}")
+        print(f"TTS Error ({lang}): {e}")
         return None
 
 def log_diagnosis(crop_choice, result):
@@ -271,9 +272,45 @@ html, body {
 
 .result-card { background: #1b241e; border: 1.5px solid #2e4032; border-radius: 12px; padding: 20px; min-height: 320px; max-height: 420px; overflow-y: auto !important; }
 .urdu-block { direction: rtl !important; text-align: right !important; font-family: 'Noto Nastaliq Urdu', serif !important; line-height: 2.3 !important; color: #e4ebe5; }
-.urdu-block h3 { color: #81c784 !important; margin-top: 0; border-bottom: 1px solid #2e4032; padding-bottom: 10px; }
 .en-block { direction: ltr !important; text-align: left !important; font-family: 'Libre Baskerville', Georgia, serif !important; line-height: 1.8 !important; color: #e4ebe5; }
-.en-block h3 { color: #81c784 !important; margin-top: 0; border-bottom: 1px solid #2e4032; padding-bottom: 10px; }
+
+.card-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #2e4032;
+    padding-bottom: 8px;
+    margin-bottom: 14px;
+}
+
+.card-header-row h3 {
+    margin: 0 !important;
+    color: #81c784 !important;
+    border: none !important;
+    padding: 0 !important;
+}
+
+.voice-circle-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #2e7d32 0%, #1b5e20 100%);
+    border: 1px solid #81c784;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    box-shadow: 0 0 10px rgba(129, 199, 132, 0.3);
+}
+
+.compact-audio-player {
+    border-radius: 25px !important;
+    background: #1b241e !important;
+    border: 1px solid #2e4032 !important;
+    margin-top: 10px !important;
+}
 
 #crop-image-box { border: 2px dashed #388e3c !important; border-radius: 12px !important; background: #161e17 !important; min-height: 380px !important; }
 
@@ -300,7 +337,10 @@ def english_block(inner_html):
 
 def get_loader_html_en():
     inner = '''
-    <h3>Analyzing Image...</h3>
+    <div class="card-header-row">
+        <h3>Analyzing Image...</h3>
+        <div class="voice-circle-btn">🔊</div>
+    </div>
     <div class="card-loader-container">
       <div class="loader-wrapper">
         <span style="color:#ffffff; font-size: 0.9rem;">Analyzing...</span>
@@ -312,7 +352,10 @@ def get_loader_html_en():
 
 def get_loader_html_ur():
     inner = '''
-    <h3>تجزیہ ہو رہا ہے...</h3>
+    <div class="card-header-row">
+        <h3>تجزیہ ہو رہا ہے...</h3>
+        <div class="voice-circle-btn">🔊</div>
+    </div>
     <div class="card-loader-container">
       <div class="loader-wrapper">
         <span style="color:#ffffff; font-size: 0.95rem;">تجزیہ جاری ہے...</span>
@@ -323,13 +366,40 @@ def get_loader_html_ur():
     return urdu_block(inner)
 
 def format_initial_state():
-    en = english_block('<h3>Diagnosis Result</h3><div>Upload a crop photo in Step 2 and click <b>Submit</b> to analyze disease.</div>')
-    ur = urdu_block('<h3>تشخیص کا نتیجہ</h3><div>مرحلہ 2 میں تصویر اپلوڈ کریں اور بیماری کی تشخیص کے لیے <b>تجزیہ کریں</b> پر کلک کریں۔</div>')
+    en = english_block('''
+    <div class="card-header-row">
+        <h3>Diagnosis Result</h3>
+        <div class="voice-circle-btn">🔊</div>
+    </div>
+    <div>Upload a crop photo in Step 2 and click <b>Submit</b> to analyze disease.</div>
+    ''')
+    ur = urdu_block('''
+    <div class="card-header-row">
+        <h3>تشخیص کا نتیجہ</h3>
+        <div class="voice-circle-btn">🔊</div>
+    </div>
+    <div>مرحلہ 2 میں تصویر اپلوڈ کریں اور بیماری کی تشخیص کے لیے <b>تجزیہ کریں</b> پر کلک کریں۔</div>
+    ''')
     return en, ur
 
 def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
-    en_html = english_block(f'<h3 style="color: #e57373 !important;">⚠️ Mismatch Detected</h3><p><b>Crop:</b> {crop_name}</p><p>Photo does not match <b>{crop_name}</b>. It appears to show <b>{likely_en or "a different crop"}</b>.</p>')
-    ur_html = urdu_block(f'<h3 style="color: #e57373 !important;">⚠️ غیر متعلقہ تصویر</h3><p><b>فصل:</b> {crop_name_ur}</p><p>یہ تصویر <b>{crop_name_ur}</b> کی معلوم نہیں ہوتی۔ یہ <b>{likely_ur or likely_en or "کسی اور فصل"}</b> کی معلوم ہوتی ہے۔</p>')
+    en_html = english_block(f'''
+    <div class="card-header-row">
+        <h3 style="color: #e57373 !important;">⚠️ Mismatch Detected</h3>
+        <div class="voice-circle-btn">🔊</div>
+    </div>
+    <p><b>Crop:</b> {crop_name}</p>
+    <p>Photo does not match <b>{crop_name}</b>. It appears to show <b>{likely_en or "a different crop"}</b>.</p>
+    ''')
+    
+    ur_html = urdu_block(f'''
+    <div class="card-header-row">
+        <h3 style="color: #e57373 !important;">⚠️ غیر متعلقہ تصویر</h3>
+        <div class="voice-circle-btn">🔊</div>
+    </div>
+    <p><b>فصل:</b> {crop_name_ur}</p>
+    <p>یہ تصویر <b>{crop_name_ur}</b> کی معلوم نہیں ہوتی۔ یہ <b>{likely_ur or likely_en or "کسی اور فصل"}</b> کی معلوم ہوتی ہے۔</p>
+    ''')
     
     en_text = f"Mismatch detected. Selected crop is {crop_name}. However, the uploaded photo does not match {crop_name}. It appears to show {likely_en or 'a different crop'}."
     ur_text = f"غیر متعلقہ تصویر۔ منتخب کردہ فصل {crop_name_ur} ہے۔ یہ تصویر {crop_name_ur} کی معلوم نہیں ہوتی۔"
@@ -337,8 +407,23 @@ def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
     return en_html, ur_html, en_text, ur_text
 
 def format_healthy(crop_name, crop_name_ur):
-    en_html = english_block(f'<h3>✅ Healthy Crop</h3><p><b>Crop:</b> {crop_name}</p><p>The uploaded photo shows no visible signs of disease or infection.</p>')
-    ur_html = urdu_block(f'<h3>✅ صحت مند فصل</h3><p><b>فصل:</b> {crop_name_ur}</p><p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>')
+    en_html = english_block(f'''
+    <div class="card-header-row">
+        <h3>✅ Healthy Crop</h3>
+        <div class="voice-circle-btn">🔊</div>
+    </div>
+    <p><b>Crop:</b> {crop_name}</p>
+    <p>The uploaded photo shows no visible signs of disease or infection.</p>
+    ''')
+    
+    ur_html = urdu_block(f'''
+    <div class="card-header-row">
+        <h3>✅ صحت مند فصل</h3>
+        <div class="voice-circle-btn">🔊</div>
+    </div>
+    <p><b>فصل:</b> {crop_name_ur}</p>
+    <p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>
+    ''')
     
     en_text = f"Healthy Crop. Crop: {crop_name}. The uploaded photo shows no visible signs of disease or infection."
     ur_text = f"صحت مند فصل۔ فصل: {crop_name_ur}۔ اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔"
@@ -353,8 +438,25 @@ def format_disease(result, crop_name, crop_name_ur):
     diagnosis_en = result.get('diagnosis_en', '')
     diagnosis_ur = result.get('diagnosis_ur', '')
 
-    en_html = english_block(f'<h3>⚠️ {disease_en}</h3><p><b>Crop:</b> {crop_name}</p><p><b>Symptoms:</b> {symptoms_en}</p><p><b>Management:</b> {diagnosis_en}</p>')
-    ur_html = urdu_block(f'<h3>⚠️ {disease_ur}</h3><p><b>فصل:</b> {crop_name_ur}</p><p><b>علامات:</b> {symptoms_ur}</p><p><b>تجویز کردہ علاج:</b> {diagnosis_ur}</p>')
+    en_html = english_block(f'''
+    <div class="card-header-row">
+        <h3>⚠️ {disease_en}</h3>
+        <div class="voice-circle-btn">🔊</div>
+    </div>
+    <p><b>Crop:</b> {crop_name}</p>
+    <p><b>Symptoms:</b> {symptoms_en}</p>
+    <p><b>Management:</b> {diagnosis_en}</p>
+    ''')
+    
+    ur_html = urdu_block(f'''
+    <div class="card-header-row">
+        <h3>⚠️ {disease_ur}</h3>
+        <div class="voice-circle-btn">🔊</div>
+    </div>
+    <p><b>فصل:</b> {crop_name_ur}</p>
+    <p><b>علامات:</b> {symptoms_ur}</p>
+    <p><b>تجویز کردہ علاج:</b> {diagnosis_ur}</p>
+    ''')
 
     en_text = f"Disease detected: {disease_en} on {crop_name}. Symptoms: {symptoms_en}. Recommended Management: {diagnosis_en}"
     ur_text = f"بیماری کی تشخیص: {disease_ur}، فصل: {crop_name_ur}۔ علامات: {symptoms_ur}۔ تجویز کردہ علاج: {diagnosis_ur}"
@@ -362,7 +464,7 @@ def format_disease(result, crop_name, crop_name_ur):
     return en_html, ur_html, en_text, ur_text
 
 # ---------------------------------------------------------------------------
-# PDF Report Generation
+# PDF Report Generation (Robust Font Handling)
 # ---------------------------------------------------------------------------
 def shape_urdu_for_pdf(text):
     if not text:
@@ -374,15 +476,28 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf = FPDF(format='A4')
     pdf.add_page()
 
-    if os.path.isfile(URDU_FONT_PATH):
-        pdf.add_font('UrduFont', '', URDU_FONT_PATH)
-    if os.path.isfile(BASKERVILLE_REGULAR_PATH):
-        pdf.add_font('Baskerville', '', BASKERVILLE_REGULAR_PATH)
-        en_font = 'Baskerville'
-    else:
-        en_font = 'Helvetica'
+    # Font registrations with safety checks to prevent 'Undefined font' errors
+    en_font = 'Helvetica'
+    has_bold = False
 
-    pdf.set_font(en_font, 'B', 18)
+    if os.path.isfile(BASKERVILLE_REGULAR_PATH):
+        try:
+            pdf.add_font('Baskerville', '', BASKERVILLE_REGULAR_PATH)
+            en_font = 'Baskerville'
+            if os.path.isfile(BASKERVILLE_BOLD_PATH):
+                pdf.add_font('Baskerville', 'B', BASKERVILLE_BOLD_PATH)
+                has_bold = True
+        except Exception:
+            en_font = 'Helvetica'
+
+    if os.path.isfile(URDU_FONT_PATH):
+        try:
+            pdf.add_font('UrduFont', '', URDU_FONT_PATH)
+        except Exception:
+            pass
+
+    # Header
+    pdf.set_font(en_font, 'B' if has_bold or en_font == 'Helvetica' else '', 18)
     pdf.cell(0, 10, 'Crop Health Diagnostic Report', ln=True, align='C')
     
     if pil_image:
@@ -416,7 +531,7 @@ def process_diagnosis(pil_image, crop_choice):
         )
         return
 
-    # STEP 1: Yield Loading UI + Autoplay Loading Voice Announcement
+    # STEP 1: Yield Loading UI + Autoplay Loading Announcement
     yield (
         get_loader_html_en(),
         get_loader_html_ur(),
@@ -440,7 +555,7 @@ def process_diagnosis(pil_image, crop_choice):
 
         pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
 
-        # STEP 2: Generate TTS Audio for Results (Normal Speed)
+        # STEP 2: Render TTS Audio for Outputs
         en_audio_file = create_tts_audio(en_text, lang='en')
         ur_audio_file = create_tts_audio(ur_text, lang='ur')
 
@@ -497,10 +612,10 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         with gr.Column(scale=1): pass
 
     with gr.Row(elem_classes=["three-col-row"]):
-        # English Output Column with dedicated Audio Player
+        # English Column
         with gr.Column(scale=1):
             en_output = gr.HTML(value=init_en)
-            en_audio = gr.Audio(label="🔊 Listen (English)", autoplay=False, interactive=False)
+            en_audio = gr.Audio(label="🔊 Voice (English)", autoplay=False, interactive=False, elem_classes=["compact-audio-player"])
 
         # Image Upload Column
         with gr.Column(scale=1):
@@ -510,10 +625,10 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
                 elem_id="crop-image-box",
             )
 
-        # Urdu Output Column with dedicated Audio Player
+        # Urdu Column
         with gr.Column(scale=1):
             ur_output = gr.HTML(value=init_ur)
-            ur_audio = gr.Audio(label="🔊 اردو آواز سنیں", autoplay=False, interactive=False)
+            ur_audio = gr.Audio(label="🔊 آواز (اردو)", autoplay=False, interactive=False, elem_classes=["compact-audio-player"])
 
     with gr.Row(elem_classes=["action-row"]):
         submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
