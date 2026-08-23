@@ -11,6 +11,7 @@ from fpdf import FPDF
 from google import genai
 from google.genai import types
 from google.genai.errors import ClientError
+from gtts import gTTS
 import gradio as gr
 import pdfplumber
 
@@ -34,7 +35,6 @@ PDF_CROPS = {
     'Turmeric': 'reference_docs/turmeric_diseases_field_guide.pdf',
 }
 
-# Sorted alphabetically
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
 MODEL = 'gemini-3.6-flash'
 
@@ -49,12 +49,38 @@ REPORTS_DIR = '/tmp/crop_disease_reports'
 os.makedirs(REPORTS_DIR, exist_ok=True)
 LOG_PATH = '/tmp/crop_disease_reports/diagnosis_log.jsonl'
 
+PKT = timezone(timedelta(hours=5))
+
+# ---------------------------------------------------------------------------
+# Text-to-Speech (TTS) Setup
+# ---------------------------------------------------------------------------
+LOADING_ANNOUNCEMENT_TEXT = "Your crop photo is currently being analyzed by our diagnostic model. We will provide your output in just a moment."
+LOADING_AUDIO_PATH = os.path.join(REPORTS_DIR, 'loading_announcement.mp3')
+
+def pregenerate_loading_audio():
+    """Pre-renders loading announcement audio at normal speed to avoid runtime delay."""
+    try:
+        tts = gTTS(text=LOADING_ANNOUNCEMENT_TEXT, lang='en', slow=False)
+        tts.save(LOADING_AUDIO_PATH)
+    except Exception as e:
+        print(f"Warning: Could not pre-generate loading announcement audio: {e}")
+
+pregenerate_loading_audio()
+
+def create_tts_audio(text, lang='en'):
+    """Generates an MP3 file at normal speech rate for output cards."""
+    if not text or not text.strip():
+        return None
+    try:
+        filepath = os.path.join(REPORTS_DIR, f"tts_{lang}_{uuid.uuid4().hex[:8]}.mp3")
+        tts = gTTS(text=text.strip(), lang=lang, slow=False)
+        tts.save(filepath)
+        return filepath
+    except Exception as e:
+        print(f"TTS Generation Error ({lang}): {e}")
+        return None
 
 def log_diagnosis(crop_choice, result):
-    """Appends every diagnosis to a local JSONL log. Not durable across HF
-    Space restarts (lives in /tmp) — good enough for a working session's
-    worth of review, but for a permanent record worth periodically copying
-    this file out, or later swapping to a Hugging Face Dataset upload."""
     try:
         entry = {
             'timestamp': datetime.now(PKT).isoformat(),
@@ -64,9 +90,7 @@ def log_diagnosis(crop_choice, result):
         with open(LOG_PATH, 'a', encoding='utf-8') as f:
             f.write(json.dumps(entry, ensure_ascii=False) + '\n')
     except Exception:
-        pass  # logging must never break the actual diagnosis flow
-
-PKT = timezone(timedelta(hours=5))
+        pass
 
 # ---------------------------------------------------------------------------
 # Reference Parsing
@@ -94,52 +118,22 @@ _unique_reference_paths = set(PDF_CROPS.values())
 _loaded_reference_texts = {path: load_reference_text(path) for path in _unique_reference_paths}
 reference_texts = {name: _loaded_reference_texts.get(path, "") for name, path in PDF_CROPS.items()}
 
-_missing_refs = [crop for crop, text in reference_texts.items() if not text.strip()]
-if _missing_refs:
-    print(f"WARNING: no reference text loaded for: {', '.join(_missing_refs)} — "
-          f"these crops will be diagnosed with an empty reference document. Check the file paths in PDF_CROPS.")
-
 # ---------------------------------------------------------------------------
 # Prompt & Diagnosis Logic
 # ---------------------------------------------------------------------------
 SYSTEM_PROMPT_TEMPLATE = '''You are an assistant that examines a photo submitted as a <<CROP_NAME>> crop photo.
 
-STEP 1 — Crop identity check (use your general visual knowledge here, not the reference document):
-Judge whether the photo plausibly shows a <<CROP_NAME>> plant (leaf, stem, field, or crop part). Only flag
-a mismatch if you are reasonably confident the photo shows a clearly different, identifiable crop. If the
-photo is a zoomed-in leaf/lesion shot, unclear, or could plausibly be <<CROP_NAME>>, default to assuming it
-matches when unsure.
+STEP 1 — Crop identity check:
+Judge whether the photo plausibly shows a <<CROP_NAME>> plant. Only flag a mismatch if reasonably confident.
 
 STEP 2 — Disease diagnosis (ONLY if Step 1 found no mismatch):
-Determine whether the photo shows visible signs of disease, using ONLY the reference document provided
-below. Do not use outside or general agronomic knowledge for this step — if something in the image doesn't
-match anything described in the reference document, say so explicitly (set disease_name_en to "Not covered
-in reference document") rather than guessing from general knowledge. If Step 1 found a mismatch, skip this
-step: leave has_disease false and the symptom/diagnosis fields empty.
+Determine whether the photo shows visible signs of disease using ONLY the reference document below.
 
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
-
-Field rules:
-- image_matches_selected_crop: true if the photo plausibly shows <<CROP_NAME>>, false only if reasonably
-  confident it's a clearly different common crop.
-- likely_actual_crop_en / likely_actual_crop_ur: ONLY meaningful if image_matches_selected_crop is false —
-  your best guess at the actual crop. Empty strings otherwise.
-- has_disease: true or false based on what you observe. Always false if image_matches_selected_crop is false.
-- disease_name_en / disease_name_ur: the exact disease name from the reference document, in English and
-  natural fluent Urdu script (not Roman/transliterated). If has_disease is false, use "None - appears
-  healthy" / "کوئی بیماری نہیں - صحت مند".
-- symptoms_en: 2-3 short sentences describing visible symptoms, drawn from the reference document. Empty
-  string if has_disease is false.
-- symptoms_ur: a natural, fluent Urdu translation of symptoms_en, not a literal word-for-word translation.
-- crop_name_ur: the natural Urdu word for the crop itself, not the disease name. Always include this field.
-- diagnosis_en: 2-3 short sentences of management/treatment steps taken directly from the reference
-  document. Never invent advice not in the document. Empty string if has_disease is false.
-- diagnosis_ur: a natural, fluent Urdu translation of diagnosis_en.
 '''
 
 from pydantic import BaseModel
-
 
 class DiagnosisSchema(BaseModel):
     image_matches_selected_crop: bool
@@ -153,7 +147,6 @@ class DiagnosisSchema(BaseModel):
     symptoms_ur: str
     diagnosis_en: str
     diagnosis_ur: str
-
 
 def build_system_prompt(crop_name, reference_text):
     return (SYSTEM_PROMPT_TEMPLATE
@@ -190,16 +183,12 @@ def generate_with_retry(max_retries=3, **kwargs):
             raise
 
 def resize_for_api(pil_image, max_dim=1024):
-    """Phone photos can be 3000px+ wide — Gemini tiles large images
-    internally, so bigger input = more tokens = slower response with no
-    accuracy benefit past a reasonable resolution for visible symptoms."""
     if pil_image is None:
         return pil_image
     if max(pil_image.size) > max_dim:
         pil_image = pil_image.copy()
         pil_image.thumbnail((max_dim, max_dim))
     return pil_image
-
 
 def diagnose_crop_image(pil_image, crop_name):
     pil_image = resize_for_api(pil_image)
@@ -244,32 +233,12 @@ html, body {
 
 *, html, body, .gradio-container, .gradio-container * {
     font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
-    scrollbar-width: thin !important;
-    scrollbar-color: #388e3c #121814 !important;
-}
-
-::-webkit-scrollbar {
-    width: 10px !important;
-    height: 10px !important;
-    display: block !important;
-}
-::-webkit-scrollbar-track {
-    background: #121814 !important;
-}
-::-webkit-scrollbar-thumb {
-    background: #388e3c !important;
-    border-radius: 5px !important;
-    border: 1px solid #1b241e !important;
-}
-::-webkit-scrollbar-thumb:hover {
-    background: #81c784 !important;
 }
 
 .gradio-container {
     max-width: 1280px !important;
     margin: 0 auto !important;
     background-color: #121814 !important;
-    overflow-y: auto !important;
     padding-bottom: 40px !important;
 }
 
@@ -285,246 +254,41 @@ html, body {
     margin: 8px auto 22px auto;
     max-width: 1000px;
     gap: 20px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
 }
 
-.how-to-use-en {
-    flex: 1;
-    text-align: left;
-    direction: ltr;
-    color: #e4ebe5;
-    font-size: 0.92rem;
-    line-height: 1.6;
-}
+.how-to-use-en { flex: 1; text-align: left; direction: ltr; color: #e4ebe5; font-size: 0.92rem; line-height: 1.6; }
+.how-to-use-divider { width: 1.5px; background-color: #2e4032; align-self: stretch; }
+.how-to-use-ur { flex: 1; text-align: right; direction: rtl; font-family: 'Noto Nastaliq Urdu', serif !important; color: #e4ebe5; font-size: 0.98rem; line-height: 2.1; }
 
-.how-to-use-divider {
-    width: 1.5px;
-    background-color: #2e4032;
-    align-self: stretch;
-}
+.how-title-en, .how-title-ur { color: #81c784; font-weight: bold; }
 
-.how-to-use-ur {
-    flex: 1;
-    text-align: right;
-    direction: rtl;
-    font-family: 'Noto Nastaliq Urdu', serif !important;
-    color: #e4ebe5;
-    font-size: 0.98rem;
-    line-height: 2.1;
-}
+#crop-select-wrap { max-width: 600px; margin: 0 auto 16px auto; }
+#crop-select-wrap label span { font-size: 1rem !important; font-weight: 600 !important; color: #81c784 !important; }
+#crop-select-wrap select, #crop-select-wrap input { font-size: 1.05rem !important; color: #ffffff !important; background-color: #1b241e !important; border: 1.5px solid #2e4032 !important; border-radius: 8px !important; }
 
-.how-title-en {
-    color: #81c784;
-    font-weight: bold;
-    margin-right: 6px;
-}
+.three-col-row { display: flex !important; flex-direction: row !important; gap: 16px !important; width: 100% !important; }
+.three-col-row > div { flex: 1 1 0 !important; min-width: 0 !important; }
 
-.how-title-ur {
-    color: #81c784;
-    font-weight: bold;
-    margin-left: 6px;
-}
+.result-card { background: #1b241e; border: 1.5px solid #2e4032; border-radius: 12px; padding: 20px; min-height: 320px; max-height: 420px; overflow-y: auto !important; }
+.urdu-block { direction: rtl !important; text-align: right !important; font-family: 'Noto Nastaliq Urdu', serif !important; line-height: 2.3 !important; color: #e4ebe5; }
+.urdu-block h3 { color: #81c784 !important; margin-top: 0; border-bottom: 1px solid #2e4032; padding-bottom: 10px; }
+.en-block { direction: ltr !important; text-align: left !important; font-family: 'Libre Baskerville', Georgia, serif !important; line-height: 1.8 !important; color: #e4ebe5; }
+.en-block h3 { color: #81c784 !important; margin-top: 0; border-bottom: 1px solid #2e4032; padding-bottom: 10px; }
 
-#crop-select-wrap, 
-#crop-select-wrap * {
-    cursor: pointer !important;
-}
+#crop-image-box { border: 2px dashed #388e3c !important; border-radius: 12px !important; background: #161e17 !important; min-height: 380px !important; }
 
-#crop-select-wrap {
-    max-width: 600px;
-    margin: 0 auto 16px auto;
-}
+.action-row { display: flex !important; gap: 14px !important; margin-top: 20px !important; }
+.action-row button, .action-row a { flex: 1 1 0 !important; height: 50px !important; font-size: 1.05rem !important; font-weight: 600 !important; border-radius: 8px !important; }
+.btn-submit { background: linear-gradient(135deg, #2e7d32, #1b5e20) !important; color: #ffffff !important; border: none !important; }
+.btn-neutral { background: #253327 !important; color: #e4ebe5 !important; border: 1px solid #384d3b !important; }
 
-#crop-select-wrap label span {
-    font-size: 1rem !important;
-    font-weight: 600 !important;
-    color: #81c784 !important;
-    margin-bottom: 6px !important;
-    display: block !important;
-}
-
-#crop-select-wrap select, 
-#crop-select-wrap input, 
-#crop-select-wrap .single-select,
-#crop-select-wrap .wrap-inner,
-#crop-select-wrap .options {
-    font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
-    font-size: 1.05rem !important;
-    color: #ffffff !important;
-    background-color: #1b241e !important;
-    border: 1.5px solid #2e4032 !important;
-    border-radius: 8px !important;
-    min-height: 50px !important;
-    padding: 8px 16px !important;
-    unicode-bidi: plaintext !important;
-}
-
-.three-col-row {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    align-items: stretch !important;
-    gap: 16px !important;
-    width: 100% !important;
-}
-
-.three-col-row > div {
-    min-width: 0 !important;
-    flex: 1 1 0 !important;
-}
-
-.result-card {
-    background: #1b241e;
-    border: 1.5px solid #2e4032;
-    border-radius: 12px;
-    padding: 20px;
-    min-height: 380px;
-    max-height: 480px;
-    overflow-y: auto !important;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.25);
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-}
-
-.urdu-block {
-    direction: rtl !important;
-    text-align: right !important;
-    font-family: 'Noto Nastaliq Urdu', serif !important;
-    line-height: 2.3 !important;
-    font-size: 1.02rem;
-    color: #e4ebe5;
-}
-.urdu-block h3 {
-    text-align: right !important;
-    direction: rtl !important;
-    color: #81c784 !important;
-    margin-top: 0;
-    font-size: 1.3rem;
-    border-bottom: 1px solid #2e4032;
-    padding-bottom: 10px;
-}
-
-.en-block {
-    direction: ltr !important;
-    text-align: left !important;
-    font-family: 'Libre Baskerville', Georgia, serif !important;
-    line-height: 1.8 !important;
-    font-size: 0.98rem;
-    color: #e4ebe5;
-}
-.en-block h3 {
-    color: #81c784 !important;
-    margin-top: 0;
-    font-size: 1.3rem;
-    border-bottom: 1px solid #2e4032;
-    padding-bottom: 10px;
-}
-
-#crop-image-box {
-    border: 2px dashed #388e3c !important;
-    border-radius: 12px !important;
-    background: #161e17 !important;
-    min-height: 380px !important;
-    max-height: 480px !important;
-    overflow-y: auto !important;
-}
-
-.action-row {
-    display: flex !important;
-    flex-direction: row !important;
-    gap: 14px !important;
-    margin-top: 20px !important;
-    margin-bottom: 20px !important;
-}
-.action-row button, .action-row a {
-    flex: 1 1 0 !important;
-    height: 50px !important;
-    font-size: 1.05rem !important;
-    font-weight: 600 !important;
-    border-radius: 8px !important;
-    transition: all 0.2s ease !important;
-    cursor: pointer !important;
-}
-
-.btn-submit {
-    background: linear-gradient(135deg, #2e7d32, #1b5e20) !important;
-    color: #ffffff !important;
-    border: none !important;
-}
-.btn-submit:hover {
-    background: linear-gradient(135deg, #388e3c, #2e7d32) !important;
-}
-
-.btn-neutral {
-    background: #253327 !important;
-    color: #e4ebe5 !important;
-    border: 1px solid #384d3b !important;
-}
-.btn-neutral:hover {
-    background: #2f4032 !important;
-    border-color: #81c784 !important;
-}
-
-.card-loader-container {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    flex-grow: 1;
-    min-height: 250px;
-    width: 100%;
-}
-
-.loader-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 145px;
-    height: 145px;
-    border-radius: 50%;
-    user-select: none;
-}
-
-.loader-circle {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    aspect-ratio: 1 / 1;
-    border-radius: 50%;
-    background-color: transparent;
-    animation: loader-combined 2.3s linear infinite;
-    z-index: 0;
-}
-
+.card-loader-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 200px; }
+.loader-wrapper { position: relative; display: flex; align-items: center; justify-content: center; width: 120px; height: 120px; border-radius: 50%; }
+.loader-circle { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 1 / 1; border-radius: 50%; animation: loader-combined 2.3s linear infinite; }
 @keyframes loader-combined {
-    0% { transform: rotate(90deg); box-shadow: 0 6px 12px 0 #81c784 inset, 0 12px 18px 0 #388e3c inset, 0 36px 36px 0 #1b5e20 inset; }
-    50% { transform: rotate(270deg); box-shadow: 0 6px 12px 0 #66bb6a inset, 0 12px 6px 0 #388e3c inset, 0 24px 36px 0 #1b5e20 inset; }
-    100% { transform: rotate(450deg); box-shadow: 0 6px 12px 0 #81c784 inset, 0 12px 18px 0 #388e3c inset, 0 36px 36px 0 #1b5e20 inset; }
-}
-
-.loader-text-en {
-    z-index: 1;
-    font-size: 0.92rem;
-    color: #ffffff;
-    font-family: 'Libre Baskerville', serif !important;
-    animation: loader-pulse 1.8s infinite ease-in-out;
-}
-
-.loader-text-ur {
-    z-index: 1;
-    font-size: 1rem;
-    color: #ffffff;
-    font-family: 'Noto Nastaliq Urdu', serif !important;
-    direction: rtl;
-    animation: loader-pulse 1.8s infinite ease-in-out;
-}
-
-@keyframes loader-pulse {
-    0%, 100% { opacity: 0.5; transform: scale(0.98); }
-    50% { opacity: 1; transform: scale(1.02); }
+    0% { transform: rotate(90deg); box-shadow: 0 6px 12px 0 #81c784 inset; }
+    50% { transform: rotate(270deg); box-shadow: 0 6px 12px 0 #66bb6a inset; }
+    100% { transform: rotate(450deg); box-shadow: 0 6px 12px 0 #81c784 inset; }
 }
 '''
 
@@ -539,7 +303,7 @@ def get_loader_html_en():
     <h3>Analyzing Image...</h3>
     <div class="card-loader-container">
       <div class="loader-wrapper">
-        <span class="loader-text-en">Analyzing...</span>
+        <span style="color:#ffffff; font-size: 0.9rem;">Analyzing...</span>
         <div class="loader-circle"></div>
       </div>
     </div>
@@ -551,7 +315,7 @@ def get_loader_html_ur():
     <h3>تجزیہ ہو رہا ہے...</h3>
     <div class="card-loader-container">
       <div class="loader-wrapper">
-        <span class="loader-text-ur">تجزیہ جاری ہے...</span>
+        <span style="color:#ffffff; font-size: 0.95rem;">تجزیہ جاری ہے...</span>
         <div class="loader-circle"></div>
       </div>
     </div>
@@ -564,30 +328,22 @@ def format_initial_state():
     return en, ur
 
 def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
-    en = english_block(f'''
-    <h3 style="color: #e57373 !important;">⚠️ Mismatch Detected</h3>
-    <p style="margin-bottom: 16px;"><b>Crop:</b> {crop_name}</p>
-    <p>Photo does not match <b>{crop_name}</b>. It appears to show <b>{likely_en or "a different crop"}</b>.</p>
-    ''')
-    ur = urdu_block(f'''
-    <h3 style="color: #e57373 !important;">⚠️ غیر متعلقہ تصویر</h3>
-    <p style="margin-bottom: 16px;"><b>فصل:</b> {crop_name_ur}</p>
-    <p>یہ تصویر <b>{crop_name_ur}</b> کی معلوم نہیں ہوتی۔ یہ <b>{likely_ur or likely_en or "کسی اور فصل"}</b> کی معلوم ہوتی ہے۔</p>
-    ''')
-    return en, ur
+    en_html = english_block(f'<h3 style="color: #e57373 !important;">⚠️ Mismatch Detected</h3><p><b>Crop:</b> {crop_name}</p><p>Photo does not match <b>{crop_name}</b>. It appears to show <b>{likely_en or "a different crop"}</b>.</p>')
+    ur_html = urdu_block(f'<h3 style="color: #e57373 !important;">⚠️ غیر متعلقہ تصویر</h3><p><b>فصل:</b> {crop_name_ur}</p><p>یہ تصویر <b>{crop_name_ur}</b> کی معلوم نہیں ہوتی۔ یہ <b>{likely_ur or likely_en or "کسی اور فصل"}</b> کی معلوم ہوتی ہے۔</p>')
+    
+    en_text = f"Mismatch detected. Selected crop is {crop_name}. However, the uploaded photo does not match {crop_name}. It appears to show {likely_en or 'a different crop'}."
+    ur_text = f"غیر متعلقہ تصویر۔ منتخب کردہ فصل {crop_name_ur} ہے۔ یہ تصویر {crop_name_ur} کی معلوم نہیں ہوتی۔"
+    
+    return en_html, ur_html, en_text, ur_text
 
 def format_healthy(crop_name, crop_name_ur):
-    en = english_block(f'''
-    <h3>✅ Healthy Crop</h3>
-    <p style="margin-bottom: 16px;"><b>Crop:</b> {crop_name}</p>
-    <p>The uploaded photo shows no visible signs of disease or infection.</p>
-    ''')
-    ur = urdu_block(f'''
-    <h3>✅ صحت مند فصل</h3>
-    <p style="margin-bottom: 16px;"><b>فصل:</b> {crop_name_ur}</p>
-    <p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>
-    ''')
-    return en, ur
+    en_html = english_block(f'<h3>✅ Healthy Crop</h3><p><b>Crop:</b> {crop_name}</p><p>The uploaded photo shows no visible signs of disease or infection.</p>')
+    ur_html = urdu_block(f'<h3>✅ صحت مند فصل</h3><p><b>فصل:</b> {crop_name_ur}</p><p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>')
+    
+    en_text = f"Healthy Crop. Crop: {crop_name}. The uploaded photo shows no visible signs of disease or infection."
+    ur_text = f"صحت مند فصل۔ فصل: {crop_name_ur}۔ اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔"
+    
+    return en_html, ur_html, en_text, ur_text
 
 def format_disease(result, crop_name, crop_name_ur):
     disease_en = result.get('disease_name_en', 'Unknown')
@@ -597,24 +353,13 @@ def format_disease(result, crop_name, crop_name_ur):
     diagnosis_en = result.get('diagnosis_en', '')
     diagnosis_ur = result.get('diagnosis_ur', '')
 
-    en = english_block(f'''
-    <h3>⚠️ {disease_en}</h3>
-    <p style="margin-bottom: 14px;"><b>Crop:</b> {crop_name}</p>
-    <p style="margin-bottom: 4px;"><b>Symptoms:</b></p>
-    <p style="margin-bottom: 18px; line-height: 1.8;">{symptoms_en}</p>
-    <p style="margin-bottom: 4px;"><b>Management:</b></p>
-    <p style="line-height: 1.8;">{diagnosis_en}</p>
-    ''')
+    en_html = english_block(f'<h3>⚠️ {disease_en}</h3><p><b>Crop:</b> {crop_name}</p><p><b>Symptoms:</b> {symptoms_en}</p><p><b>Management:</b> {diagnosis_en}</p>')
+    ur_html = urdu_block(f'<h3>⚠️ {disease_ur}</h3><p><b>فصل:</b> {crop_name_ur}</p><p><b>علامات:</b> {symptoms_ur}</p><p><b>تجویز کردہ علاج:</b> {diagnosis_ur}</p>')
 
-    ur = urdu_block(f'''
-    <h3>⚠️ {disease_ur}</h3>
-    <p style="margin-bottom: 14px;"><b>فصل:</b> {crop_name_ur}</p>
-    <p style="margin-bottom: 4px;"><b>علامات:</b></p>
-    <p style="margin-bottom: 18px; line-height: 2.3;">{symptoms_ur}</p>
-    <p style="margin-bottom: 4px;"><b>تجویز کردہ علاج:</b></p>
-    <p style="line-height: 2.3;">{diagnosis_ur}</p>
-    ''')
-    return en, ur
+    en_text = f"Disease detected: {disease_en} on {crop_name}. Symptoms: {symptoms_en}. Recommended Management: {diagnosis_en}"
+    ur_text = f"بیماری کی تشخیص: {disease_ur}، فصل: {crop_name_ur}۔ علامات: {symptoms_ur}۔ تجویز کردہ علاج: {diagnosis_ur}"
+
+    return en_html, ur_html, en_text, ur_text
 
 # ---------------------------------------------------------------------------
 # PDF Report Generation
@@ -625,26 +370,14 @@ def shape_urdu_for_pdf(text):
     reshaped = arabic_reshaper.reshape(text)
     return get_display(reshaped)
 
-def _enable_urdu_shaping(pdf):
-    try:
-        pdf.set_text_shaping(use_shaping_engine=True, direction='rtl', script='arab', language='urd')
-        return True
-    except Exception:
-        return False
-
 def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf = FPDF(format='A4')
     pdf.add_page()
-    
-    shaping_enabled = False
+
     if os.path.isfile(URDU_FONT_PATH):
         pdf.add_font('UrduFont', '', URDU_FONT_PATH)
-        shaping_enabled = _enable_urdu_shaping(pdf)
-
     if os.path.isfile(BASKERVILLE_REGULAR_PATH):
         pdf.add_font('Baskerville', '', BASKERVILLE_REGULAR_PATH)
-        pdf.add_font('Baskerville', 'B', BASKERVILLE_BOLD_PATH)
-        pdf.add_font('Baskerville', 'I', BASKERVILLE_ITALIC_PATH)
         en_font = 'Baskerville'
     else:
         en_font = 'Helvetica'
@@ -652,11 +385,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.set_font(en_font, 'B', 18)
     pdf.cell(0, 10, 'Crop Health Diagnostic Report', ln=True, align='C')
     
-    now_pkt = datetime.now(PKT).strftime('%Y-%m-%d %H:%M PST')
-    pdf.set_font(en_font, 'I', 9)
-    pdf.cell(0, 6, f'Generated on: {now_pkt}', ln=True, align='C')
-    pdf.ln(4)
-
     if pil_image:
         temp_img_path = os.path.join(REPORTS_DIR, f'temp_{uuid.uuid4().hex}.jpg')
         pil_image.save(temp_img_path)
@@ -664,68 +392,38 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         pdf.ln(6)
 
     disease_en = result.get('disease_name_en', 'Healthy' if not result.get('has_disease') else 'Unknown')
-    symptoms_en = result.get('symptoms_en', 'None')
-    diagnosis_en = result.get('diagnosis_en', 'None')
-
-    pdf.set_font(en_font, 'B', 12)
-    pdf.cell(0, 7, f'Crop: {crop_name} | Disease: {disease_en}', ln=True)
     pdf.set_font(en_font, '', 10)
-    pdf.multi_cell(0, 5, f'Symptoms: {symptoms_en}\n\nManagement: {diagnosis_en}')
-    pdf.ln(6)
+    pdf.multi_cell(0, 5, f'Crop: {crop_name} | Disease: {disease_en}\nSymptoms: {result.get("symptoms_en", "None")}\nManagement: {result.get("diagnosis_en", "None")}')
 
-    if os.path.isfile(URDU_FONT_PATH):
-        disease_ur = result.get('disease_name_ur', 'صحت مند' if not result.get('has_disease') else 'نامعلوم')
-        symptoms_ur = result.get('symptoms_ur', 'کوئی نہیں')
-        diagnosis_ur = result.get('diagnosis_ur', 'کوئی نہیں')
-
-        pdf.set_font('UrduFont', '', 12)
-        ur_text = f'فصل: {crop_name_ur} | تشخیص: {disease_ur}\n\nعلامات: {symptoms_ur}\n\nتجویز: {diagnosis_ur}'
-        formatted_text = ur_text if shaping_enabled else shape_urdu_for_pdf(ur_text)
-        pdf.multi_cell(0, 7, formatted_text, align='R')
-
-    if not result.get('has_disease', False):
-        disease_label = "Healthy"
-    elif not result.get('image_matches_selected_crop', True):
-        disease_label = "Mismatch"
-    else:
-        disease_label = disease_en
-
-    raw_name = f"{crop_name}_{disease_label}"
-    sanitized_name = re.sub(r'[^a-zA-Z0-9_\-]', '_', raw_name)
-    unique_suffix = uuid.uuid4().hex[:6]
-    filename = f"{re.sub(r'_+', '_', sanitized_name).strip('_')}_{unique_suffix}.pdf"
-
-    out_path = os.path.join(REPORTS_DIR, filename)
+    out_path = os.path.join(REPORTS_DIR, f"report_{uuid.uuid4().hex[:6]}.pdf")
     pdf.output(out_path)
     return out_path
 
 # ---------------------------------------------------------------------------
-# Gradio App Assembly
+# Core Handler
 # ---------------------------------------------------------------------------
 def process_diagnosis(pil_image, crop_choice):
-    if not crop_choice:
+    if not crop_choice or pil_image is None:
+        msg_en = "Select a crop and upload a photo first."
+        msg_ur = "براہ کرم فصل اور تصویر کا انتخاب کریں۔"
         yield (
-            english_block('<div>Select a crop before submitting.</div>'),
-            urdu_block('<div>براہ کرم فصل کا انتخاب کریں۔</div>'),
+            english_block(f'<div>{msg_en}</div>'),
+            urdu_block(f'<div>{msg_ur}</div>'),
             None,
-            gr.update(interactive=False)
+            gr.update(interactive=False),
+            gr.update(value=None, autoplay=False),
+            gr.update(value=None, autoplay=False)
         )
         return
 
-    if pil_image is None:
-        yield (
-            english_block('<div>Upload a crop photo in Step 2.</div>'),
-            urdu_block('<div>براہ کرم فصل کی تصویر اپلوڈ کریں۔</div>'),
-            None,
-            gr.update(interactive=False)
-        )
-        return
-
+    # STEP 1: Yield Loading UI + Autoplay Loading Voice Announcement
     yield (
         get_loader_html_en(),
         get_loader_html_ur(),
         None,
-        gr.update(interactive=False)
+        gr.update(interactive=False),
+        gr.update(value=LOADING_AUDIO_PATH if os.path.exists(LOADING_AUDIO_PATH) else None, autoplay=True),
+        gr.update(value=None, autoplay=False)
     )
 
     try:
@@ -734,29 +432,51 @@ def process_diagnosis(pil_image, crop_choice):
         crop_ur = CROP_NAME_UR.get(crop_choice, crop_choice)
 
         if not res.get('image_matches_selected_crop', True):
-            en, ur = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'))
+            en_html, ur_html, en_text, ur_text = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'))
         elif not res.get('has_disease', False):
-            en, ur = format_healthy(crop_choice, crop_ur)
+            en_html, ur_html, en_text, ur_text = format_healthy(crop_choice, crop_ur)
         else:
-            en, ur = format_disease(res, crop_choice, crop_ur)
+            en_html, ur_html, en_text, ur_text = format_disease(res, crop_choice, crop_ur)
 
         pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
-        yield en, ur, res, gr.update(value=pdf_path, interactive=True)
+
+        # STEP 2: Generate TTS Audio for Results (Normal Speed)
+        en_audio_file = create_tts_audio(en_text, lang='en')
+        ur_audio_file = create_tts_audio(ur_text, lang='ur')
+
+        yield (
+            en_html,
+            ur_html,
+            res,
+            gr.update(value=pdf_path, interactive=True),
+            gr.update(value=en_audio_file, autoplay=False),
+            gr.update(value=ur_audio_file, autoplay=False)
+        )
 
     except Exception as e:
         yield (
             english_block(f'<div>Error processing image: {str(e)}</div>'),
             urdu_block('<div>تصویر کی پروسیسنگ میں خرابی پیش آئی۔</div>'),
             None,
-            gr.update(interactive=False)
+            gr.update(interactive=False),
+            gr.update(value=None, autoplay=False),
+            gr.update(value=None, autoplay=False)
         )
 
 def clear_all():
     en, ur = format_initial_state()
-    return None, None, en, ur, None, gr.update(value=None, interactive=False)
+    return (
+        None, None, en, ur, None,
+        gr.update(value=None, interactive=False),
+        gr.update(value=None, autoplay=False),
+        gr.update(value=None, autoplay=False)
+    )
 
 init_en, init_ur = format_initial_state()
 
+# ---------------------------------------------------------------------------
+# Gradio Interface
+# ---------------------------------------------------------------------------
 with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     state_result = gr.State()
 
@@ -765,23 +485,8 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
     )
 
-    gr.HTML(
-        "<div class='how-to-use-container'>"
-        "  <div class='how-to-use-en'>"
-        "    <span class='how-title-en'>How to Use:</span><br>"
-        "    <b>1.</b> Select Crop &nbsp;➔&nbsp; <b>2.</b> Upload Photo &nbsp;➔&nbsp; <b>3.</b> Click Submit"
-        "  </div>"
-        "  <div class='how-to-use-divider'></div>"
-        "  <div class='how-to-use-ur'>"
-        "    <span class='how-title-ur'>استعمال کا طریقہ:</span><br>"
-        "    <b>۱.</b> فصل منتخب کریں &nbsp;➔&nbsp; <b>۲.</b> تصویر اپلوڈ کریں &nbsp;➔&nbsp; <b>۳.</b> تجزیہ کریں"
-        "  </div>"
-        "</div>"
-    )
-
     with gr.Row():
-        with gr.Column(scale=1):
-            pass
+        with gr.Column(scale=1): pass
         with gr.Column(scale=2, elem_id="crop-select-wrap"):
             crop_dropdown = gr.Dropdown(
                 choices=CROP_CHOICES,
@@ -789,13 +494,15 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
                 label="Step 1: Select Crop  |  مرحلہ ۱: فصل منتخب کریں",
                 interactive=True,
             )
-        with gr.Column(scale=1):
-            pass
+        with gr.Column(scale=1): pass
 
     with gr.Row(elem_classes=["three-col-row"]):
+        # English Output Column with dedicated Audio Player
         with gr.Column(scale=1):
             en_output = gr.HTML(value=init_en)
+            en_audio = gr.Audio(label="🔊 Listen (English)", autoplay=False, interactive=False)
 
+        # Image Upload Column
         with gr.Column(scale=1):
             crop_image = gr.Image(
                 type="pil",
@@ -803,8 +510,10 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
                 elem_id="crop-image-box",
             )
 
+        # Urdu Output Column with dedicated Audio Player
         with gr.Column(scale=1):
             ur_output = gr.HTML(value=init_ur)
+            ur_audio = gr.Audio(label="🔊 اردو آواز سنیں", autoplay=False, interactive=False)
 
     with gr.Row(elem_classes=["action-row"]):
         submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
@@ -814,17 +523,14 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     submit_btn.click(
         fn=process_diagnosis,
         inputs=[crop_image, crop_dropdown],
-        outputs=[en_output, ur_output, state_result, pdf_download_btn],
+        outputs=[en_output, ur_output, state_result, pdf_download_btn, en_audio, ur_audio],
     )
 
     clear_btn.click(
         fn=clear_all,
         inputs=[],
-        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn],
+        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio, ur_audio],
     )
 
 if __name__ == "__main__":
-    # default_concurrency_limit lets multiple users' Gemini calls run in
-    # parallel instead of queuing one-at-a-time — these are I/O-bound network
-    # waits, not local compute, so there's no CPU-tier reason to serialize them.
     demo.queue(default_concurrency_limit=10).launch()
