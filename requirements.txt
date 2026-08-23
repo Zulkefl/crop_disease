@@ -1,9 +1,8 @@
 gradio
 google-genai
 pdfplumber
-pillow
-spaces
 fpdf2
 arabic-reshaper
-uharfbuzz
 python-bidi
+uharfbuzz
+pydantic
