@@ -38,7 +38,7 @@ PDF_CROPS = {
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
 MODEL = 'gemini-3.6-flash'
 
-client = genai.Client(api_key=os.environ.get('GEMINI_API_KEY', ''))
+client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])
 
 FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 URDU_FONT_PATH = os.path.join(FONTS_DIR, 'NotoNastaliqUrdu-Regular.ttf')
@@ -47,6 +47,24 @@ BASKERVILLE_BOLD_PATH = os.path.join(FONTS_DIR, 'LibreBaskerville-Bold.ttf')
 BASKERVILLE_ITALIC_PATH = os.path.join(FONTS_DIR, 'LibreBaskerville-Italic.ttf')
 REPORTS_DIR = '/tmp/crop_disease_reports'
 os.makedirs(REPORTS_DIR, exist_ok=True)
+LOG_PATH = '/tmp/crop_disease_reports/diagnosis_log.jsonl'
+
+
+def log_diagnosis(crop_choice, result):
+    """Appends every diagnosis to a local JSONL log. Not durable across HF
+    Space restarts (lives in /tmp) — good enough for a working session's
+    worth of review, but for a permanent record worth periodically copying
+    this file out, or later swapping to a Hugging Face Dataset upload."""
+    try:
+        entry = {
+            'timestamp': datetime.now(PKT).isoformat(),
+            'crop_choice': crop_choice,
+            'result': result,
+        }
+        with open(LOG_PATH, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + '\n')
+    except Exception:
+        pass  # logging must never break the actual diagnosis flow
 
 PKT = timezone(timedelta(hours=5))
 
@@ -76,23 +94,66 @@ _unique_reference_paths = set(PDF_CROPS.values())
 _loaded_reference_texts = {path: load_reference_text(path) for path in _unique_reference_paths}
 reference_texts = {name: _loaded_reference_texts.get(path, "") for name, path in PDF_CROPS.items()}
 
+_missing_refs = [crop for crop, text in reference_texts.items() if not text.strip()]
+if _missing_refs:
+    print(f"WARNING: no reference text loaded for: {', '.join(_missing_refs)} — "
+          f"these crops will be diagnosed with an empty reference document. Check the file paths in PDF_CROPS.")
+
 # ---------------------------------------------------------------------------
 # Prompt & Diagnosis Logic
 # ---------------------------------------------------------------------------
 SYSTEM_PROMPT_TEMPLATE = '''You are an assistant that examines a photo submitted as a <<CROP_NAME>> crop photo.
 
-STEP 1 — Crop identity check:
-Judge whether the photo plausibly shows a <<CROP_NAME>> plant (leaf, stem, field, or crop part). Default to assuming it matches when unsure.
+STEP 1 — Crop identity check (use your general visual knowledge here, not the reference document):
+Judge whether the photo plausibly shows a <<CROP_NAME>> plant (leaf, stem, field, or crop part). Only flag
+a mismatch if you are reasonably confident the photo shows a clearly different, identifiable crop. If the
+photo is a zoomed-in leaf/lesion shot, unclear, or could plausibly be <<CROP_NAME>>, default to assuming it
+matches when unsure.
 
-STEP 2 — Disease diagnosis:
-Determine whether the photo shows visible signs of disease using the reference document as primary source. Fallback to agronomic knowledge if needed.
+STEP 2 — Disease diagnosis (ONLY if Step 1 found no mismatch):
+Determine whether the photo shows visible signs of disease, using ONLY the reference document provided
+below. Do not use outside or general agronomic knowledge for this step — if something in the image doesn't
+match anything described in the reference document, say so explicitly (set disease_name_en to "Not covered
+in reference document") rather than guessing from general knowledge. If Step 1 found a mismatch, skip this
+step: leave has_disease false and the symptom/diagnosis fields empty.
 
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
 
-Respond with ONLY a JSON object in this format:
-{"image_matches_selected_crop": true, "likely_actual_crop_en": "", "likely_actual_crop_ur": "", "has_disease": true, "disease_name_en": "Stem rust", "disease_name_ur": "تنے کا زنگ", "crop_name_ur": "گندم", "symptoms_en": "Reddish pustules on stems.", "symptoms_ur": "تنوں پر سرخ دانے۔", "diagnosis_en": "Apply fungicide.", "diagnosis_ur": "فنگی سائیڈ کا استعمال کریں۔"}
+Field rules:
+- image_matches_selected_crop: true if the photo plausibly shows <<CROP_NAME>>, false only if reasonably
+  confident it's a clearly different common crop.
+- likely_actual_crop_en / likely_actual_crop_ur: ONLY meaningful if image_matches_selected_crop is false —
+  your best guess at the actual crop. Empty strings otherwise.
+- has_disease: true or false based on what you observe. Always false if image_matches_selected_crop is false.
+- disease_name_en / disease_name_ur: the exact disease name from the reference document, in English and
+  natural fluent Urdu script (not Roman/transliterated). If has_disease is false, use "None - appears
+  healthy" / "کوئی بیماری نہیں - صحت مند".
+- symptoms_en: 2-3 short sentences describing visible symptoms, drawn from the reference document. Empty
+  string if has_disease is false.
+- symptoms_ur: a natural, fluent Urdu translation of symptoms_en, not a literal word-for-word translation.
+- crop_name_ur: the natural Urdu word for the crop itself, not the disease name. Always include this field.
+- diagnosis_en: 2-3 short sentences of management/treatment steps taken directly from the reference
+  document. Never invent advice not in the document. Empty string if has_disease is false.
+- diagnosis_ur: a natural, fluent Urdu translation of diagnosis_en.
 '''
+
+from pydantic import BaseModel
+
+
+class DiagnosisSchema(BaseModel):
+    image_matches_selected_crop: bool
+    likely_actual_crop_en: str
+    likely_actual_crop_ur: str
+    has_disease: bool
+    disease_name_en: str
+    disease_name_ur: str
+    crop_name_ur: str
+    symptoms_en: str
+    symptoms_ur: str
+    diagnosis_en: str
+    diagnosis_ur: str
+
 
 def build_system_prompt(crop_name, reference_text):
     return (SYSTEM_PROMPT_TEMPLATE
@@ -128,15 +189,29 @@ def generate_with_retry(max_retries=3, **kwargs):
                 continue
             raise
 
+def resize_for_api(pil_image, max_dim=1024):
+    """Phone photos can be 3000px+ wide — Gemini tiles large images
+    internally, so bigger input = more tokens = slower response with no
+    accuracy benefit past a reasonable resolution for visible symptoms."""
+    if pil_image is None:
+        return pil_image
+    if max(pil_image.size) > max_dim:
+        pil_image = pil_image.copy()
+        pil_image.thumbnail((max_dim, max_dim))
+    return pil_image
+
+
 def diagnose_crop_image(pil_image, crop_name):
+    pil_image = resize_for_api(pil_image)
     system_prompt = build_system_prompt(crop_name, reference_texts.get(crop_name, ""))
     response = generate_with_retry(
         model=MODEL,
         contents=[f'Examine this {crop_name.lower()} photo and return the JSON described.', pil_image],
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
-            max_output_tokens=1200,
+            max_output_tokens=800,
             response_mime_type='application/json',
+            response_schema=DiagnosisSchema,
             thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
         ),
     )
@@ -173,7 +248,6 @@ html, body {
     scrollbar-color: #388e3c #121814 !important;
 }
 
-/* Force visible webkit scrollbar */
 ::-webkit-scrollbar {
     width: 10px !important;
     height: 10px !important;
@@ -199,7 +273,6 @@ html, body {
     padding-bottom: 40px !important;
 }
 
-/* How to Use Box */
 .how-to-use-container {
     display: flex;
     flex-direction: row;
@@ -252,7 +325,6 @@ html, body {
     margin-left: 6px;
 }
 
-/* Step 1 Pointer Cursor & Container Fixes */
 #crop-select-wrap, 
 #crop-select-wrap * {
     cursor: pointer !important;
@@ -287,7 +359,6 @@ html, body {
     unicode-bidi: plaintext !important;
 }
 
-/* 3-Column Layout */
 .three-col-row {
     display: flex !important;
     flex-direction: row !important;
@@ -621,7 +692,8 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     raw_name = f"{crop_name}_{disease_label}"
     sanitized_name = re.sub(r'[^a-zA-Z0-9_\-]', '_', raw_name)
-    filename = f"{re.sub(r'_+', '_', sanitized_name).strip('_')}.pdf"
+    unique_suffix = uuid.uuid4().hex[:6]
+    filename = f"{re.sub(r'_+', '_', sanitized_name).strip('_')}_{unique_suffix}.pdf"
 
     out_path = os.path.join(REPORTS_DIR, filename)
     pdf.output(out_path)
@@ -658,6 +730,7 @@ def process_diagnosis(pil_image, crop_choice):
 
     try:
         res = diagnose_crop_image(pil_image, crop_choice)
+        log_diagnosis(crop_choice, res)
         crop_ur = CROP_NAME_UR.get(crop_choice, crop_choice)
 
         if not res.get('image_matches_selected_crop', True):
@@ -680,7 +753,7 @@ def process_diagnosis(pil_image, crop_choice):
 
 def clear_all():
     en, ur = format_initial_state()
-    return ALL_CROPS[0], None, en, ur, None, gr.update(value=None, interactive=False)
+    return None, None, en, ur, None, gr.update(value=None, interactive=False)
 
 init_en, init_ur = format_initial_state()
 
@@ -712,7 +785,7 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         with gr.Column(scale=2, elem_id="crop-select-wrap"):
             crop_dropdown = gr.Dropdown(
                 choices=CROP_CHOICES,
-                value=ALL_CROPS[0],
+                value=None,
                 label="Step 1: Select Crop  |  مرحلہ ۱: فصل منتخب کریں",
                 interactive=True,
             )
@@ -751,4 +824,7 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     )
 
 if __name__ == "__main__":
-    demo.launch()
+    # default_concurrency_limit lets multiple users' Gemini calls run in
+    # parallel instead of queuing one-at-a-time — these are I/O-bound network
+    # waits, not local compute, so there's no CPU-tier reason to serialize them.
+    demo.queue(default_concurrency_limit=10).launch()
