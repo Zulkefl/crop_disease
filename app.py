@@ -53,18 +53,16 @@ LOG_PATH = '/tmp/crop_disease_reports/diagnosis_log.jsonl'
 
 PKT = timezone(timedelta(hours=5))
 
-# Pair A Neural Voice Configuration (Studio-Grade Clarity)
 VOICE_EN = "en-US-AvaNeural"
 VOICE_UR = "ur-PK-UzmaNeural"
 
 # ---------------------------------------------------------------------------
-# Text-to-Speech (TTS) Setup (edge-tts)
+# Text-to-Speech (TTS) Setup
 # ---------------------------------------------------------------------------
 LOADING_ANNOUNCEMENT_TEXT = "Your crop photo is being analyzed by our AI diagnostic model. Please wait while we process your request."
 LOADING_AUDIO_PATH = os.path.join(REPORTS_DIR, 'loading_announcement.mp3')
 
 def generate_speech(text: str, voice: str, filepath: str):
-    """Generates studio-quality neural speech using edge-tts at rate -5% for optimal clarity."""
     async def _generate():
         communicate = edge_tts.Communicate(text, voice, rate="-5%")
         await communicate.save(filepath)
@@ -77,14 +75,12 @@ def generate_speech(text: str, voice: str, filepath: str):
         return None
 
 def pregenerate_loading_audio():
-    """Pre-renders loading announcement in professional English."""
     if not os.path.exists(LOADING_AUDIO_PATH):
         generate_speech(LOADING_ANNOUNCEMENT_TEXT, VOICE_EN, LOADING_AUDIO_PATH)
 
 pregenerate_loading_audio()
 
 def get_loading_audio_html():
-    """Converts loading announcement MP3 into an invisible, auto-looping HTML5 audio element."""
     if os.path.exists(LOADING_AUDIO_PATH):
         try:
             with open(LOADING_AUDIO_PATH, "rb") as f:
@@ -95,7 +91,6 @@ def get_loading_audio_html():
     return ''
 
 def create_tts_audio(text, lang='en'):
-    """Generates audio using native neural voices for English and Urdu."""
     if not text or not text.strip():
         return None
     
@@ -147,7 +142,7 @@ _loaded_reference_texts = {path: load_reference_text(path) for path in _unique_r
 reference_texts = {name: _loaded_reference_texts.get(path, "") for name, path in PDF_CROPS.items()}
 
 # ---------------------------------------------------------------------------
-# Updated System Prompt & Diagnosis Logic
+# System Prompt & Diagnosis Logic
 # ---------------------------------------------------------------------------
 SYSTEM_PROMPT_TEMPLATE = '''You are an expert plant pathologist examining a photo submitted as a <<CROP_NAME>> crop photo.
 
@@ -486,12 +481,6 @@ def format_disease(result, crop_name, crop_name_ur):
 # ---------------------------------------------------------------------------
 # PDF Report Generation
 # ---------------------------------------------------------------------------
-def shape_urdu_for_pdf(text):
-    if not text:
-        return ''
-    reshaped = arabic_reshaper.reshape(text)
-    return get_display(reshaped)
-
 def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf = FPDF(format='A4')
     pdf.add_page()
@@ -508,12 +497,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
                 has_bold = True
         except Exception:
             en_font = 'Helvetica'
-
-    if os.path.isfile(URDU_FONT_PATH):
-        try:
-            pdf.add_font('UrduFont', '', URDU_FONT_PATH)
-        except Exception:
-            pass
 
     pdf.set_font(en_font, 'B' if has_bold or en_font == 'Helvetica' else '', 18)
     pdf.cell(0, 10, 'Crop Health Diagnostic Report', ln=True, align='C')
@@ -552,19 +535,19 @@ def process_diagnosis(pil_image, crop_choice):
             urdu_block(f'<div>{msg_ur}</div>'),
             None,
             gr.update(interactive=False),
-            gr.update(value=None, autoplay=False),
-            gr.update(value=None, autoplay=False)
+            gr.update(visible=False),
+            gr.update(visible=False)
         )
         return
 
-    # Loading state yield (background looping audio plays quietly)
+    # Loading yield: UI Audio Players are hidden (visible=False) during analysis
     yield (
         get_loader_html_en(),
         get_loader_html_ur(),
         None,
         gr.update(interactive=False),
-        gr.update(value=None, autoplay=False),
-        gr.update(value=None, autoplay=False)
+        gr.update(value=None, visible=False, autoplay=False),
+        gr.update(value=None, visible=False, autoplay=False)
     )
 
     try:
@@ -584,13 +567,14 @@ def process_diagnosis(pil_image, crop_choice):
         en_audio_file = create_tts_audio(en_text, lang='en')
         ur_audio_file = create_tts_audio(ur_text, lang='ur')
 
+        # Reveal Wavesurfer.js Audio Players once analysis finishes
         yield (
             en_html,
             ur_html,
             res,
             gr.update(value=pdf_path, interactive=True),
-            gr.update(value=en_audio_file, autoplay=False),
-            gr.update(value=ur_audio_file, autoplay=False)
+            gr.update(value=en_audio_file, visible=True, autoplay=False),
+            gr.update(value=ur_audio_file, visible=True, autoplay=False)
         )
 
     except Exception as e:
@@ -599,8 +583,8 @@ def process_diagnosis(pil_image, crop_choice):
             urdu_block('<div>تصویر کی پروسیسنگ میں خرابی پیش آئی۔</div>'),
             None,
             gr.update(interactive=False),
-            gr.update(value=None, autoplay=False),
-            gr.update(value=None, autoplay=False)
+            gr.update(visible=False),
+            gr.update(visible=False)
         )
 
 def clear_all():
@@ -608,8 +592,8 @@ def clear_all():
     return (
         None, None, en, ur, None,
         gr.update(value=None, interactive=False),
-        gr.update(value=None, autoplay=False),
-        gr.update(value=None, autoplay=False)
+        gr.update(value=None, visible=False, autoplay=False),
+        gr.update(value=None, visible=False, autoplay=False)
     )
 
 init_en, init_ur = format_initial_state()
@@ -640,8 +624,14 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         # English Column
         with gr.Column(scale=1):
             en_output = gr.HTML(value=init_en)
-            gr.HTML('<p class="voice-guide-en">Listen to the English diagnosis summary using the audio player below:</p>')
-            en_audio = gr.Audio(label="Voice Output (English)", autoplay=False, interactive=False, elem_classes=["compact-audio-player"])
+            gr.HTML('<p class="voice-guide-en">Wavesurfer.js Audio Summary:</p>')
+            en_audio = gr.Audio(
+                label="Wavesurfer.js Audio Player (EN)",
+                autoplay=False,
+                interactive=False,
+                visible=False,
+                elem_classes=["compact-audio-player"]
+            )
 
         # Image Upload Column
         with gr.Column(scale=1):
@@ -654,8 +644,14 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         # Urdu Column
         with gr.Column(scale=1):
             ur_output = gr.HTML(value=init_ur)
-            gr.HTML('<p class="voice-guide-ur">اردو زبان میں تشخیصی رپورٹ سننے کے لیے نیچے دیے گئے پلیئر کا استعمال کریں:</p>')
-            ur_audio = gr.Audio(label="صوتی آؤٹ پٹ (اردو)", autoplay=False, interactive=False, elem_classes=["compact-audio-player"])
+            gr.HTML('<p class="voice-guide-ur">Wavesurfer.js صوتی خلاصہ:</p>')
+            ur_audio = gr.Audio(
+                label="Wavesurfer.js Audio Player (UR)",
+                autoplay=False,
+                interactive=False,
+                visible=False,
+                elem_classes=["compact-audio-player"]
+            )
 
     with gr.Row(elem_classes=["action-row"]):
         submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
