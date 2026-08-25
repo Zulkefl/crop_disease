@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import re
@@ -7,11 +8,11 @@ from datetime import datetime, timedelta, timezone
 
 import arabic_reshaper
 from bidi.algorithm import get_display
+import edge_tts
 from fpdf import FPDF
 from google import genai
 from google.genai import types
 from google.genai.errors import ClientError
-from gtts import gTTS
 import gradio as gr
 import pdfplumber
 
@@ -51,32 +52,45 @@ LOG_PATH = '/tmp/crop_disease_reports/diagnosis_log.jsonl'
 
 PKT = timezone(timedelta(hours=5))
 
+# Dedicated Professional Voice Endpoints
+VOICE_EN = "en-US-BrianNeural"
+VOICE_UR = "ur-PK-UzmaNeural"
+
 # ---------------------------------------------------------------------------
-# Text-to-Speech (TTS) Setup
+# Text-to-Speech (TTS) Setup (edge-tts)
 # ---------------------------------------------------------------------------
 LOADING_ANNOUNCEMENT_TEXT = "Your crop photo is being analyzed by our AI diagnostic model. We will provide your output in just a moment."
 LOADING_AUDIO_PATH = os.path.join(REPORTS_DIR, 'loading_announcement.mp3')
 
-def pregenerate_loading_audio():
+def generate_speech(text: str, voice: str, filepath: str):
+    """Generates studio-quality neural speech using edge-tts."""
+    async def _generate():
+        communicate = edge_tts.Communicate(text, voice)
+        await communicate.save(filepath)
+
     try:
-        tts = gTTS(text=LOADING_ANNOUNCEMENT_TEXT, lang='en', slow=False)
-        tts.save(LOADING_AUDIO_PATH)
+        asyncio.run(_generate())
+        return filepath
     except Exception as e:
-        print(f"Warning: Could not pre-generate loading audio: {e}")
+        print(f"TTS Generation Error ({voice}): {e}")
+        return None
+
+def pregenerate_loading_audio():
+    """Pre-renders loading announcement in professional English."""
+    if not os.path.exists(LOADING_AUDIO_PATH):
+        generate_speech(LOADING_ANNOUNCEMENT_TEXT, VOICE_EN, LOADING_AUDIO_PATH)
 
 pregenerate_loading_audio()
 
 def create_tts_audio(text, lang='en'):
+    """Generates audio using native neural voices for English and Urdu."""
     if not text or not text.strip():
         return None
-    try:
-        filepath = os.path.join(REPORTS_DIR, f"tts_{lang}_{uuid.uuid4().hex[:8]}.mp3")
-        tts = gTTS(text=text.strip(), lang=lang, slow=False)
-        tts.save(filepath)
-        return filepath
-    except Exception as e:
-        print(f"TTS Error ({lang}): {e}")
-        return None
+    
+    selected_voice = VOICE_UR if lang == 'ur' else VOICE_EN
+    filepath = os.path.join(REPORTS_DIR, f"tts_{lang}_{uuid.uuid4().hex[:8]}.mp3")
+    
+    return generate_speech(text.strip(), selected_voice, filepath)
 
 def log_diagnosis(crop_choice, result):
     try:
