@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import os
 import re
@@ -52,18 +53,18 @@ LOG_PATH = '/tmp/crop_disease_reports/diagnosis_log.jsonl'
 
 PKT = timezone(timedelta(hours=5))
 
-# Dedicated Pair A Neural Voice Configuration (High Clarity Primary)
+# Dedicated Pair A Neural Voice Configuration
 VOICE_EN = "en-US-AvaNeural"
 VOICE_UR = "ur-PK-UzmaNeural"
 
 # ---------------------------------------------------------------------------
 # Text-to-Speech (TTS) Setup (edge-tts)
 # ---------------------------------------------------------------------------
-LOADING_ANNOUNCEMENT_TEXT = "Your crop photo is being analyzed by our AI diagnostic model. We will provide your output in just a moment."
+LOADING_ANNOUNCEMENT_TEXT = "Your crop photo is being analyzed by our AI diagnostic model. Please wait while we process your request."
 LOADING_AUDIO_PATH = os.path.join(REPORTS_DIR, 'loading_announcement.mp3')
 
 def generate_speech(text: str, voice: str, filepath: str):
-    """Generates studio-quality neural speech using edge-tts at rate -5% for optimal field clarity."""
+    """Generates studio-quality neural speech using edge-tts at rate -5% for optimal clarity."""
     async def _generate():
         communicate = edge_tts.Communicate(text, voice, rate="-5%")
         await communicate.save(filepath)
@@ -81,6 +82,17 @@ def pregenerate_loading_audio():
         generate_speech(LOADING_ANNOUNCEMENT_TEXT, VOICE_EN, LOADING_AUDIO_PATH)
 
 pregenerate_loading_audio()
+
+def get_loading_audio_html():
+    """Converts the loading announcement MP3 into an invisible, auto-looping HTML5 audio element."""
+    if os.path.exists(LOADING_AUDIO_PATH):
+        try:
+            with open(LOADING_AUDIO_PATH, "rb") as f:
+                b64 = base64.b64encode(f.read()).decode("utf-8")
+            return f'<audio src="data:audio/mp3;base64,{b64}" autoplay loop style="display:none;"></audio>'
+        except Exception as e:
+            print(f"Error encoding loading audio: {e}")
+    return ''
 
 def create_tts_audio(text, lang='en'):
     """Generates audio using native neural voices for English and Urdu."""
@@ -258,7 +270,6 @@ html, body {
     padding-bottom: 40px !important;
 }
 
-/* Pointer Cursor Enforcement for Step 1 Dropdown */
 #crop-select-wrap, 
 #crop-select-wrap *, 
 #crop-select-wrap select, 
@@ -343,7 +354,9 @@ def english_block(inner_html):
     return f'<div class="result-card en-block">{inner_html}</div>'
 
 def get_loader_html_en():
-    inner = '''
+    audio_html = get_loading_audio_html()
+    inner = f'''
+    {audio_html}
     <div class="card-header-row">
         <h3>Analyzing Image...</h3>
     </div>
@@ -534,12 +547,13 @@ def process_diagnosis(pil_image, crop_choice):
         )
         return
 
+    # Loading yield: plays looping background audio without displaying audio players
     yield (
         get_loader_html_en(),
         get_loader_html_ur(),
         None,
         gr.update(interactive=False),
-        gr.update(value=LOADING_AUDIO_PATH if os.path.exists(LOADING_AUDIO_PATH) else None, autoplay=True),
+        gr.update(value=None, autoplay=False),
         gr.update(value=None, autoplay=False)
     )
 
@@ -560,6 +574,7 @@ def process_diagnosis(pil_image, crop_choice):
         en_audio_file = create_tts_audio(en_text, lang='en')
         ur_audio_file = create_tts_audio(ur_text, lang='ur')
 
+        # Output yield: replaces loading HTML (stopping background audio) and displays full diagnosis outputs
         yield (
             en_html,
             ur_html,
