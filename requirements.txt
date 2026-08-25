@@ -1,12 +1,7 @@
-gradio
+streamlit
 google-genai
-pdfplumber
 fpdf2
 arabic-reshaper
 python-bidi
-uharfbuzz
-pydantic
 edge-tts
-streamlit
-google-generativeai
 pillow
