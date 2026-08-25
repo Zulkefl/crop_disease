@@ -22,20 +22,29 @@ from pydantic import BaseModel
 # Config
 # ---------------------------------------------------------------------------
 PDF_CROPS = {
-    'Wheat': 'reference_docs/7-9-Diseases-of-Wheat.pdf',
-    'Rice': 'reference_docs/2-6-Diseases-of-Rice.pdf',
-    'Cotton': 'reference_docs/15-17-Diseases-of-Cotton.pdf',
-    'Maize': 'reference_docs/10-11-Diseases-of-Maize.pdf',
-    'Sugarcane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
-    'Soybean': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
-    'Groundnut': 'reference_docs/groundnut_disease_diagnostic_guide.pdf',
-    'Sesamum': 'reference_docs/22-12--Diseases-of-Sesamum.pdf',
-    'Safflower': 'reference_docs/24-28-Diseases-of-safflower.pdf',
-    'Sunflower': 'reference_docs/Diseases_of_Sunflower_Guide.pdf',
     'Bajra': 'reference_docs/bajra_diseases_field_guide.pdf',
+    'Barley': 'reference_docs/Barley-Disease-plantvillage.pdf',
     'Chili': 'reference_docs/chili_diseases_field_guide.pdf',
+    'Coriander': 'reference_docs/Criander-disease-PlantVillage.pdf',
+    'Cotton': 'reference_docs/15-17-Diseases-of-Cotton.pdf',
+    'Gram': 'reference_docs/Gram-Disease-PLantVillage.pdf',
+    'Groundnut': 'reference_docs/groundnut_disease_diagnostic_guide.pdf',
     'Jowar': 'reference_docs/jowar_crop_diseases_guide.pdf',
+    'Maize': 'reference_docs/10-11-Diseases-of-Maize.pdf',
+    'Mustard': 'reference_docs/Mustard-Diseases-PlantVillage.pdf',
+    'Oilseed': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    'Onion': 'reference_docs/Onion-Disease-Plantvillage.pdf',
+    'Potato': 'reference_docs/Potato-Disease-plantvillage.pdf',
+    'Rice': 'reference_docs/2-6-Diseases-of-Rice.pdf',
+    'Safflower': 'reference_docs/24-28-Diseases-of-safflower.pdf',
+    'Sesamum': 'reference_docs/22-12--Diseases-of-Sesamum.pdf',
+    'Soybean': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    'Sugarcane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
+    'Sunflower': 'reference_docs/Diseases_of_Sunflower_Guide.pdf',
+    'Tobacco': 'reference_docs/Tobacco-disease-PlantVillage.pdf',
+    'Tomato': 'reference_docs/Tomato-Disease-PlantVillage.pdf',
     'Turmeric': 'reference_docs/turmeric_diseases_field_guide.pdf',
+    'Wheat': 'reference_docs/7-9-Diseases-of-Wheat.pdf',
 }
 
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
@@ -334,10 +343,29 @@ def diagnose_crop_image(pil_image, crop_name):
 # UI Helpers & Custom Formatting
 # ---------------------------------------------------------------------------
 CROP_NAME_UR = {
-    'Wheat': 'گندم', 'Rice': 'چاول', 'Cotton': 'کپاس', 'Maize': 'مکئی',
-    'Sugarcane': 'گنا', 'Soybean': 'سویابین', 'Groundnut': 'مونگ پھلی',
-    'Sesamum': 'تل', 'Safflower': 'کسم', 'Sunflower': 'سورج مکھی',
-    'Bajra': 'باجرہ', 'Chili': 'مرچ', 'Jowar': 'جوار', 'Turmeric': 'ہلدی',
+    'Bajra': 'باجرہ',
+    'Barley': 'جؤ',
+    'Chili': 'مرچ',
+    'Coriander': 'دھنیا',
+    'Cotton': 'کپاس',
+    'Gram': 'چنا',
+    'Groundnut': 'مونگ پھلی',
+    'Jowar': 'جوار',
+    'Maize': 'مکئی',
+    'Mustard': 'سرسوں',
+    'Oilseed': 'روغنی بیج',
+    'Onion': 'پیاز',
+    'Potato': 'آلو',
+    'Rice': 'چاول',
+    'Safflower': 'کسم',
+    'Sesamum': 'تل',
+    'Soybean': 'سویابین',
+    'Sugarcane': 'گنا',
+    'Sunflower': 'سورج مکھی',
+    'Tobacco': 'تمباکو',
+    'Tomato': 'ٹماٹر',
+    'Turmeric': 'ہلدی',
+    'Wheat': 'گندم',
 }
 
 CROP_CHOICES = [(f'{crop}  —  {CROP_NAME_UR[crop]}', crop) for crop in ALL_CROPS]
