@@ -1,10 +1,12 @@
 import asyncio
 import base64
 import json
+import logging
 import os
 import re
 import time
 import uuid
+import warnings
 from datetime import datetime, timedelta, timezone
 
 import arabic_reshaper
@@ -17,6 +19,10 @@ from google.genai.errors import ClientError
 import gradio as gr
 import pdfplumber
 from pydantic import BaseModel
+
+# Suppress pdfminer font warnings in container logs
+logging.getLogger('pdfminer').setLevel(logging.ERROR)
+warnings.filterwarnings("ignore")
 
 # ---------------------------------------------------------------------------
 # Config
@@ -229,7 +235,7 @@ def log_diagnosis(crop_choice, result):
         pass
 
 # ---------------------------------------------------------------------------
-# Reference Parsing
+# Lazy Reference Parsing (Fixes OOM & Stream Disconnect Errors)
 # ---------------------------------------------------------------------------
 def extract_pdf_text(pdf_path):
     all_text = []
@@ -254,9 +260,11 @@ def load_reference_text(path):
             return f.read()
     return extract_pdf_text(path)
 
-_unique_reference_paths = set(PDF_CROPS.values())
-_loaded_reference_texts = {path: load_reference_text(path) for path in _unique_reference_paths}
-reference_texts = {name: _loaded_reference_texts.get(path, "") for name, path in PDF_CROPS.items()}
+def get_crop_reference(crop_name: str) -> str:
+    path = PDF_CROPS.get(crop_name)
+    if path and os.path.isfile(path):
+        return load_reference_text(path)
+    return ""
 
 # ---------------------------------------------------------------------------
 # System Prompt & Diagnosis Logic
@@ -292,6 +300,7 @@ OUTPUT INSTRUCTIONS FOR DIAGNOSIS:
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
 '''
+
 class DiagnosisSchema(BaseModel):
     image_matches_selected_crop: bool
     likely_actual_crop_en: str
@@ -349,7 +358,9 @@ def resize_for_api(pil_image, max_dim=1024):
 
 def diagnose_crop_image(pil_image, crop_name):
     pil_image = resize_for_api(pil_image)
-    system_prompt = build_system_prompt(crop_name, reference_texts.get(crop_name, ""))
+    ref_text = get_crop_reference(crop_name)
+    system_prompt = build_system_prompt(crop_name, ref_text)
+    
     response = generate_with_retry(
         model=MODEL,
         contents=[f'Examine this {crop_name.lower()} photo and return the JSON described.', pil_image],
@@ -367,7 +378,7 @@ def diagnose_crop_image(pil_image, crop_name):
     return result
 
 # ---------------------------------------------------------------------------
-# UI Helpers & Custom Formatting
+# UI Helpers & High-Contrast Custom Formatting
 # ---------------------------------------------------------------------------
 CROP_NAME_UR = {
     'Bajra': 'باجرہ',
@@ -416,62 +427,143 @@ CROP_CHOICES = build_crop_choices(OPT_ALL)
 CUSTOM_CSS = '''
 @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
 
+/* Force consistent dark base background across all OS color schemes */
 html, body {
     overflow-y: auto !important;
     height: auto !important;
     min-height: 100% !important;
-    background-color: #121814 !important;
+    background-color: #0f1411 !important;
+    color: #f0f5f1 !important;
 }
 
 *, html, body, .gradio-container, .gradio-container * {
     font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
+    box-sizing: border-box !important;
 }
 
 .gradio-container {
     max-width: 1280px !important;
     margin: 0 auto !important;
-    background-color: #121814 !important;
+    background-color: #0f1411 !important;
     padding-bottom: 40px !important;
 }
 
-#crop-select-wrap { max-width: 650px; margin: 0 auto 16px auto; }
-#crop-select-wrap label span { font-size: 1rem !important; font-weight: 600 !important; color: #81c784 !important; }
-#crop-select-wrap select, #crop-select-wrap input { font-size: 1.05rem !important; color: #ffffff !important; background-color: #1b241e !important; border: 1.5px solid #2e4032 !important; border-radius: 8px !important; }
+/* Crop selection wrap & dropdown overrides */
+#crop-select-wrap { 
+    max-width: 650px; 
+    margin: 0 auto 16px auto; 
+}
 
-/* Filter radio aesthetics */
-#season-filter-box { margin-bottom: 12px; background: #1b241e; border: 1px solid #2e4032; border-radius: 8px; padding: 10px 14px; }
-#season-filter-box label span { color: #e4ebe5 !important; font-size: 0.95rem !important; }
+#crop-select-wrap label span { 
+    font-size: 1.05rem !important; 
+    font-weight: 700 !important; 
+    color: #81c784 !important; 
+}
 
+/* Force dark background & bright white text on all select inputs and native popup menus */
+select, input, .gr-dropdown, .gr-input, select option {
+    font-size: 1.05rem !important;
+    color: #ffffff !important;
+    background-color: #1b261f !important;
+    border: 1.5px solid #388e3c !important;
+    border-radius: 8px !important;
+}
+
+/* Radio Filter box styling */
+#season-filter-box { 
+    margin-bottom: 12px; 
+    background: #18221b !important; 
+    border: 1.5px solid #2e4032 !important; 
+    border-radius: 8px; 
+    padding: 12px 16px; 
+}
+
+#season-filter-box label {
+    background: transparent !important;
+    cursor: pointer;
+}
+
+#season-filter-box label span, #season-filter-box span { 
+    color: #ffffff !important; 
+    font-size: 0.98rem !important; 
+    font-weight: 600 !important;
+}
+
+/* Cards & Frames */
 .three-col-row { display: flex !important; flex-direction: row !important; gap: 16px !important; width: 100% !important; align-items: stretch !important; }
 .three-col-row > div { flex: 1 1 0 !important; min-width: 0 !important; display: flex !important; flex-direction: column !important; }
 
-.result-card { background: #1b241e; border: 1.5px solid #2e4032; border-radius: 12px; padding: 18px; height: 100% !important; min-height: 440px; box-sizing: border-box !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; }
-.card-content { overflow-y: auto !important; flex-grow: 1 !important; padding-right: 4px; }
-.urdu-block { direction: rtl !important; text-align: right !important; font-family: 'Noto Nastaliq Urdu', serif !important; line-height: 2.3 !important; color: #e4ebe5; }
-.en-block { direction: ltr !important; text-align: left !important; font-family: 'Libre Baskerville', Georgia, serif !important; line-height: 1.8 !important; color: #e4ebe5; }
+.result-card { 
+    background: #18221b !important; 
+    border: 1.5px solid #388e3c !important; 
+    border-radius: 12px; 
+    padding: 20px; 
+    height: 100% !important; 
+    min-height: 440px; 
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    display: flex !important; 
+    flex-direction: column !important; 
+    justify-content: space-between !important; 
+}
+
+.card-content { 
+    overflow-y: auto !important; 
+    flex-grow: 1 !important; 
+    padding-right: 4px; 
+    color: #f0f5f1 !important;
+    font-size: 1rem !important;
+}
+
+.card-content p, .card-content span, .card-content b {
+    color: #ffffff !important;
+}
+
+.urdu-block { 
+    direction: rtl !important; 
+    text-align: right !important; 
+    font-family: 'Noto Nastaliq Urdu', serif !important; 
+    line-height: 2.3 !important; 
+    color: #ffffff !important; 
+}
+
+.en-block { 
+    direction: ltr !important; 
+    text-align: left !important; 
+    font-family: 'Libre Baskerville', Georgia, serif !important; 
+    line-height: 1.8 !important; 
+    color: #ffffff !important; 
+}
 
 .card-header-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
     border-bottom: 1px solid #2e4032;
-    padding-bottom: 8px;
-    margin-bottom: 12px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
 }
 
 .card-header-row h3 {
     margin: 0 !important;
-    color: #81c784 !important;
+    color: #a5d6a7 !important;
+    font-weight: 700 !important;
     border: none !important;
     padding: 0 !important;
 }
 
-#crop-image-box { border: 2px dashed #388e3c !important; border-radius: 12px !important; background: #161e17 !important; height: 100% !important; min-height: 440px !important; }
+#crop-image-box { 
+    border: 2px dashed #4caf50 !important; 
+    border-radius: 12px !important; 
+    background: #141c16 !important; 
+    height: 100% !important; 
+    min-height: 440px !important; 
+}
 
+/* Action Buttons */
 .action-row { display: flex !important; gap: 14px !important; margin-top: 20px !important; }
 .action-row button, .action-row a { flex: 1 1 0 !important; height: 50px !important; font-size: 1.05rem !important; font-weight: 600 !important; border-radius: 8px !important; cursor: pointer !important; }
 .btn-submit { background: linear-gradient(135deg, #2e7d32, #1b5e20) !important; color: #ffffff !important; border: none !important; }
-.btn-neutral { background: #253327 !important; color: #e4ebe5 !important; border: 1px solid #384d3b !important; }
+.btn-neutral { background: #253327 !important; color: #ffffff !important; border: 1px solid #384d3b !important; }
 
 .card-loader-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 200px; }
 .loader-wrapper { position: relative; display: flex; align-items: center; justify-content: center; width: 120px; height: 120px; border-radius: 50%; }
