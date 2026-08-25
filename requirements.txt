@@ -6,4 +6,4 @@ arabic-reshaper
 python-bidi
 uharfbuzz
 pydantic
-gtts
+edge-tts
