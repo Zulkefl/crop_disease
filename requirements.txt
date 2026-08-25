@@ -7,3 +7,6 @@ python-bidi
 uharfbuzz
 pydantic
 edge-tts
+streamlit
+google-generativeai
+pillow
