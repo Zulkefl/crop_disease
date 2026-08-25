@@ -16,6 +16,7 @@ from google.genai import types
 from google.genai.errors import ClientError
 import gradio as gr
 import pdfplumber
+from pydantic import BaseModel
 
 # ---------------------------------------------------------------------------
 # Config
@@ -124,7 +125,7 @@ def build_wavesurfer_player_html(audio_file_path, player_id, label_text, is_rtl=
     </div>
     <script>
         (function() {{
-            if (!window.wavesurferInstances) window.wavesurferInstances = {};
+            if (!window.wavesurferInstances) window.wavesurferInstances = {{}};
             
             function initPlayer() {{
                 if (typeof WaveSurfer === 'undefined') {{
@@ -243,8 +244,6 @@ OUTPUT INSTRUCTIONS FOR DIAGNOSIS:
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
 '''
-
-from pydantic import BaseModel
 
 class DiagnosisSchema(BaseModel):
     image_matches_selected_crop: bool
@@ -601,7 +600,6 @@ def process_diagnosis(pil_image, crop_choice):
         )
         return
 
-    # Yield step 1: Hide Wavesurfer UI containers during AI diagnostic processing
     yield (
         get_loader_html_en(),
         get_loader_html_ur(),
@@ -631,7 +629,6 @@ def process_diagnosis(pil_image, crop_choice):
         en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Wavesurfer.js Audio Summary (EN)", is_rtl=False)
         ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "Wavesurfer.js صوتی خلاصہ", is_rtl=True)
 
-        # Yield step 2: Display generated Wavesurfer.js players when processing completes
         yield (
             en_html,
             ur_html,
