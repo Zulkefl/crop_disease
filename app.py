@@ -233,11 +233,25 @@ Determine whether the photo plausibly shows a <<CROP_NAME>> plant. Only flag a m
 STEP 2 — Field Diagnostic & Analysis (ONLY if Step 1 found no mismatch):
 Examine the image carefully for visible disease symptoms using strictly verified facts from the reference document below.
 
+CRITICAL URDU TERMINOLOGY INSTRUCTIONS:
+- STRICTLY FORBIDDEN: Do NOT use phonetic English transliteration in any Urdu fields (e.g., NEVER write "لیف اسکیالڈ" for Leaf Scald, "بلاسٹ" for Blast, "کینکر" for Canker, or "مائکروڈوچیم" for Microdochium).
+- ALWAYS use authentic, native agricultural Urdu terms used by Pakistani farmers and local agricultural departments.
+  Examples of proper terminology:
+  * Leaf Scald -> چاول کے پتے کا جھلساؤ / پتے کا سڑن
+  * Rice Blast -> چاول کا بلاسٹ / دھان کا جھلساؤ
+  * Brown Spot -> بھورے دھبے
+  * Bacterial Leaf Blight -> بیکٹیریائی پتے کا جھلساؤ
+  * Sheath Blight -> غلاف کا جھلساؤ
+  * Smut -> کنگری / کاجلیا
+  * Rust -> رتاوا / رتوآ
+  * Powdery Mildew -> سفید فپھوندی
+- Write symptoms, root causes, and practical remedies in fluent, natural agricultural Urdu using local measurements and farming vocabulary.
+
 OUTPUT INSTRUCTIONS FOR DIAGNOSIS:
-1. Crop Name: State the standard crop name formatted naturally for English and native Urdu script.
-2. Disease Name: Identify the exact plant disease in English and Urdu.
-3. Symptoms: Provide a clear, valuable, and detailed description of observable field symptoms.
-4. Diagnosis: Provide a real-life diagnostic analysis and practical field solution (replaces general management) explaining the root cause, prognosis, and actionable remedy.
+1. Crop Name: State the standard crop name in English and authentic Urdu script.
+2. Disease Name: Identify the exact plant disease in English and its standard native agricultural Urdu name.
+3. Symptoms: Provide a clear, detailed description of observable field symptoms in English and natural Urdu.
+4. Diagnosis: Provide a real-life diagnostic analysis and practical field solution (root cause, prognosis, actionable remedy) in English and natural Urdu.
 
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
