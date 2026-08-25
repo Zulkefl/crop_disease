@@ -19,23 +19,31 @@ import pdfplumber
 from pydantic import BaseModel
 
 # ---------------------------------------------------------------------------
-# Config
+# Config (Updated with all 22 Crop PDFs)
 # ---------------------------------------------------------------------------
 PDF_CROPS = {
-    'Wheat': 'reference_docs/7-9-Diseases-of-Wheat.pdf',
-    'Rice': 'reference_docs/2-6-Diseases-of-Rice.pdf',
-    'Cotton': 'reference_docs/15-17-Diseases-of-Cotton.pdf',
-    'Maize': 'reference_docs/10-11-Diseases-of-Maize.pdf',
-    'Sugarcane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
-    'Soybean': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
-    'Groundnut': 'reference_docs/groundnut_disease_diagnostic_guide.pdf',
-    'Sesamum': 'reference_docs/22-12--Diseases-of-Sesamum.pdf',
-    'Safflower': 'reference_docs/24-28-Diseases-of-safflower.pdf',
-    'Sunflower': 'reference_docs/Diseases_of_Sunflower_Guide.pdf',
     'Bajra': 'reference_docs/bajra_diseases_field_guide.pdf',
+    'Barley': 'reference_docs/Barley-Disease-plantvillage.pdf',
     'Chili': 'reference_docs/chili_diseases_field_guide.pdf',
+    'Coriander': 'reference_docs/Criander-disease-PlantVillage.pdf',
+    'Cotton': 'reference_docs/15-17-Diseases-of-Cotton.pdf',
+    'Gram': 'reference_docs/Gram-Disease-PLantVillage.pdf',
+    'Groundnut': 'reference_docs/groundnut_disease_diagnostic_guide.pdf',
     'Jowar': 'reference_docs/jowar_crop_diseases_guide.pdf',
+    'Maize': 'reference_docs/10-11-Diseases-of-Maize.pdf',
+    'Mustard': 'reference_docs/Mustard-Diseases-PlantVillage.pdf',
+    'Oilseed': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    'Onion': 'reference_docs/Onion-Disease-Plantvillage.pdf',
+    'Potato': 'reference_docs/Potato-Disease-plantvillage.pdf',
+    'Rice': 'reference_docs/2-6-Diseases-of-Rice.pdf',
+    'Safflower': 'reference_docs/24-28-Diseases-of-safflower.pdf',
+    'Sesamum': 'reference_docs/22-12--Diseases-of-Sesamum.pdf',
+    'Sugarcane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
+    'Sunflower': 'reference_docs/Diseases_of_Sunflower_Guide.pdf',
+    'Tobacco': 'reference_docs/Tobacco-disease-PlantVillage.pdf',
+    'Tomato': 'reference_docs/Tomato-Disease-PlantVillage.pdf',
     'Turmeric': 'reference_docs/turmeric_diseases_field_guide.pdf',
+    'Wheat': 'reference_docs/7-9-Diseases-of-Wheat.pdf',
 }
 
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
@@ -256,6 +264,7 @@ OUTPUT INSTRUCTIONS FOR DIAGNOSIS:
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
 '''
+
 class DiagnosisSchema(BaseModel):
     image_matches_selected_crop: bool
     likely_actual_crop_en: str
@@ -334,10 +343,28 @@ def diagnose_crop_image(pil_image, crop_name):
 # UI Helpers & Custom Formatting
 # ---------------------------------------------------------------------------
 CROP_NAME_UR = {
-    'Wheat': 'گندم', 'Rice': 'چاول', 'Cotton': 'کپاس', 'Maize': 'مکئی',
-    'Sugarcane': 'گنا', 'Soybean': 'سویابین', 'Groundnut': 'مونگ پھلی',
-    'Sesamum': 'تل', 'Safflower': 'کسم', 'Sunflower': 'سورج مکھی',
-    'Bajra': 'باجرہ', 'Chili': 'مرچ', 'Jowar': 'جوار', 'Turmeric': 'ہلدی',
+    'Bajra': 'باجرہ',
+    'Barley': 'جؤ',
+    'Chili': 'مرچ',
+    'Coriander': 'دھنیا',
+    'Cotton': 'کپاس',
+    'Gram': 'چنا',
+    'Groundnut': 'مونگ پھلی',
+    'Jowar': 'جوار',
+    'Maize': 'مکئی',
+    'Mustard': 'سرسوں',
+    'Oilseed': 'روغنی بیج',
+    'Onion': 'پیاز',
+    'Potato': 'آلو',
+    'Rice': 'چاول',
+    'Safflower': 'کسم',
+    'Sesamum': 'تل',
+    'Sugarcane': 'گنا',
+    'Sunflower': 'سورج مکھی',
+    'Tobacco': 'تمباکو',
+    'Tomato': 'ٹماٹر',
+    'Turmeric': 'ہلدی',
+    'Wheat': 'گندم',
 }
 
 CROP_CHOICES = [(f'{crop}  —  {CROP_NAME_UR[crop]}', crop) for crop in ALL_CROPS]
@@ -569,7 +596,7 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
     return en_html, ur_html, en_text, ur_text
 
 # ---------------------------------------------------------------------------
-# PDF Report Generation
+# PDF Report Generation (Completed & Fixed)
 # ---------------------------------------------------------------------------
 def format_urdu_pdf_text(text: str) -> str:
     """Reshapes and reorders Urdu text for correct RTL rendering in PDF."""
@@ -668,7 +695,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
         img_x, img_y, img_w, img_h = 14, start_y, 58, 58
 
-        # Draw framing background and border boundary
         pdf.set_fill_color(240, 244, 241)
         pdf.set_draw_color(46, 64, 50)
         pdf.set_line_width(0.4)
@@ -750,212 +776,158 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.line(14, pdf.get_y(), 85, pdf.get_y())
     pdf.ln(4)
 
-    pdf.set_text_color(40, 40, 40)
+    symptoms_en = result.get('symptoms_en', 'N/A')
+    diagnosis_en = result.get('diagnosis_en', 'N/A')
+
+    pdf.set_text_color(30, 30, 30)
     pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(0, 5, 'Symptoms:', ln=True)
+    pdf.cell(0, 5, 'Observed Symptoms:', ln=True)
     pdf.set_font(en_font, '', 9)
-    pdf.multi_cell(182, 5, result.get('symptoms_en', 'N/A'))
+    pdf.multi_cell(0, 5, symptoms_en)
     pdf.ln(3)
 
     pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(0, 5, 'Diagnosis & Management:', ln=True)
+    pdf.cell(0, 5, 'Pathology Analysis & Treatment Plan:', ln=True)
     pdf.set_font(en_font, '', 9)
-    pdf.multi_cell(182, 5, result.get('diagnosis_en', 'N/A'))
-    pdf.ln(5)
+    pdf.multi_cell(0, 5, diagnosis_en)
+    pdf.ln(6)
 
-    # Divider
-    pdf.set_draw_color(210, 220, 212)
-    pdf.set_line_width(0.2)
-    pdf.line(14, pdf.get_y(), 196, pdf.get_y())
-    pdf.ln(5)
-
-        # 4. Urdu Diagnostic Section (Formatted Right-to-Left, card-styled)
+    # 4. Urdu Diagnostic Section
     if has_urdu_font:
-        # Section heading — sized up for Nastaliq's vertical stroke flow
         pdf.set_text_color(30, 80, 40)
-        pdf.set_font('UrduFont', '', 15)
-        pdf.cell(182, 8, format_urdu_pdf_text('اردو تشخیصی تفصیلات'), ln=True, align='R')
+        pdf.set_font(en_font, 'B', 11)
+        pdf.cell(0, 6, 'URDU DIAGNOSTIC DETAILS (اردو)', ln=True)
         pdf.set_draw_color(30, 80, 40)
         pdf.set_line_width(0.3)
-        pdf.line(111, pdf.get_y(), 196, pdf.get_y())
-        pdf.ln(5)
+        pdf.line(14, pdf.get_y(), 85, pdf.get_y())
+        pdf.ln(4)
 
-        card_w = 182
+        symptoms_ur = format_urdu_pdf_text(result.get('symptoms_ur', ''))
+        diagnosis_ur = format_urdu_pdf_text(result.get('diagnosis_ur', ''))
 
-        def urdu_field(label_text, body_text):
-            # Label chip
-            pdf.set_x(14)
-            pdf.set_font('UrduFont', '', 12)
-            pdf.set_fill_color(222, 234, 224)
-            pdf.set_text_color(30, 80, 40)
-            pdf.multi_cell(card_w, 8, format_urdu_pdf_text(label_text), align='R', fill=True)
+        pdf.set_text_color(30, 30, 30)
+        pdf.set_font('UrduFont', '', 11)
+        if symptoms_ur:
+            pdf.cell(0, 6, format_urdu_pdf_text('علامات:'), ln=True, align='R')
+            pdf.multi_cell(0, 6, symptoms_ur, align='R')
+            pdf.ln(2)
+        if diagnosis_ur:
+            pdf.cell(0, 6, format_urdu_pdf_text('تشخیص اور تجویز کردہ علاج:'), ln=True, align='R')
+            pdf.multi_cell(0, 6, diagnosis_ur, align='R')
 
-            # Body — padded card, auto-sized to wrapped Nastaliq text
-            pdf.set_x(14)
-            pdf.set_font('UrduFont', '', 11.5)
-            pdf.set_fill_color(247, 249, 247)
-            pdf.set_text_color(35, 35, 35)
-            reshaped = format_urdu_pdf_text(body_text or 'N/A')
-            pdf.multi_cell(card_w, 8.5, reshaped, align='R', fill=True,
-                            padding=(3, 5, 3, 5))
-            pdf.ln(4)
-
-        urdu_field('علامات:', result.get('symptoms_ur', 'N/A'))
-        urdu_field('تشخیص اور علاج:', result.get('diagnosis_ur', 'N/A'))
-        
-    # 5. Clean Dynamic PDF Filename (<Crop>_<Disease>_Report.pdf)
-    clean_crop = re.sub(r'[^a-zA-Z0-9]', '_', crop_name).strip('_')
-    clean_disease = re.sub(r'[^a-zA-Z0-9]', '_', disease_en).strip('_')
-    pdf_filename = f'{clean_crop}_{clean_disease}_Report.pdf'
-    out_path = os.path.join(REPORTS_DIR, pdf_filename)
-
-    pdf.output(out_path)
-    return out_path
+    pdf_filename = f"Crop_Health_Report_{uuid.uuid4().hex[:8]}.pdf"
+    pdf_path = os.path.join(REPORTS_DIR, pdf_filename)
+    pdf.output(pdf_path)
+    return pdf_path
 
 # ---------------------------------------------------------------------------
-# Core Handler
+# Main Analysis Pipeline
 # ---------------------------------------------------------------------------
-def process_diagnosis(pil_image, crop_choice):
-    if not crop_choice or pil_image is None:
-        msg_en = "Select a crop and upload a photo first."
-        msg_ur = "براہ کرم فصل اور تصویر کا انتخاب کریں۔"
-        yield (
-            english_block(f'<div>{msg_en}</div>'),
-            urdu_block(f'<div>{msg_ur}</div>'),
-            None,
-            gr.update(interactive=False),
-            gr.update(value="", visible=False),
-            gr.update(value="", visible=False)
-        )
+def process_analysis(image, crop_choice):
+    if image is None:
+        en = english_block('<div class="card-header-row"><h3>Warning</h3></div><div class="card-content">Please upload a crop image.</div>')
+        ur = urdu_block('<div class="card-header-row"><h3>تنبیہ</h3></div><div class="card-content">براہ کرم فصل کی تصویر اپلوڈ کریں۔</div>')
+        yield en, ur, None
         return
 
-    yield (
-        get_loader_html_en(),
-        get_loader_html_ur(),
-        None,
-        gr.update(interactive=False),
-        gr.update(value="", visible=False),
-        gr.update(value="", visible=False)
-    )
+    # Yield loader state immediately
+    yield get_loader_html_en(), get_loader_html_ur(), None
 
-    try:
-        res = diagnose_crop_image(pil_image, crop_choice)
-        log_diagnosis(crop_choice, res)
-        crop_ur = CROP_NAME_UR.get(crop_choice, crop_choice)
+    crop_name_ur = CROP_NAME_UR.get(crop_choice, '')
+    result = diagnose_crop_image(image, crop_choice)
+    log_diagnosis(crop_choice, result)
 
-        if not res.get('image_matches_selected_crop', True):
-            _, _, en_text, ur_text = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'))
-            en_audio_file = create_tts_audio(en_text, lang='en')
-            ur_audio_file = create_tts_audio(ur_text, lang='ur')
-            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
-            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
-            en_html, ur_html, _, _ = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'), en_wave_html, ur_wave_html)
+    if 'error' in result:
+        err_msg = result['error']
+        en = english_block(f'<div class="card-header-row"><h3>Error</h3></div><div class="card-content">{err_msg}</div>')
+        ur = urdu_block(f'<div class="card-header-row"><h3>خرابی</h3></div><div class="card-content">{err_msg}</div>')
+        yield en, ur, None
+        return
 
-        elif not res.get('has_disease', False):
-            _, _, en_text, ur_text = format_healthy(crop_choice, crop_ur)
-            en_audio_file = create_tts_audio(en_text, lang='en')
-            ur_audio_file = create_tts_audio(ur_text, lang='ur')
-            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
-            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
-            en_html, ur_html, _, _ = format_healthy(crop_choice, crop_ur, en_wave_html, ur_wave_html)
+    is_match = result.get('image_matches_selected_crop', True)
+    has_disease = result.get('has_disease', True)
 
-        else:
-            _, _, en_text, ur_text = format_disease(res, crop_choice, crop_ur)
-            en_audio_file = create_tts_audio(en_text, lang='en')
-            ur_audio_file = create_tts_audio(ur_text, lang='ur')
-            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
-            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
-            en_html, ur_html, _, _ = format_disease(res, crop_choice, crop_ur, en_wave_html, ur_wave_html)
+    if not is_match:
+        likely_en = result.get('likely_actual_crop_en', '')
+        likely_ur = result.get('likely_actual_crop_ur', '')
+        en_html, ur_html, en_text, ur_text = format_mismatch(crop_choice, crop_name_ur, likely_en, likely_ur)
+    elif not has_disease:
+        en_html, ur_html, en_text, ur_text = format_healthy(crop_choice, crop_name_ur)
+    else:
+        en_html, ur_html, en_text, ur_text = format_disease(result, crop_choice, crop_name_ur)
 
-        pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
+    # Generate TTS Audio
+    audio_en_path = create_tts_audio(en_text, lang='en')
+    audio_ur_path = create_tts_audio(ur_text, lang='ur')
 
-        yield (
-            en_html,
-            ur_html,
-            res,
-            gr.update(value=pdf_path, interactive=True),
-            gr.update(value="", visible=False),
-            gr.update(value="", visible=False)
-        )
+    player_en = build_wavesurfer_player_html(audio_en_path, f"en_{uuid.uuid4().hex[:6]}", "English Audio Summary", is_rtl=False)
+    player_ur = build_wavesurfer_player_html(audio_ur_path, f"ur_{uuid.uuid4().hex[:6]}", "Urdu Audio Summary (اردو)", is_rtl=True)
 
-    except Exception as e:
-        yield (
-            english_block(f'<div>Error processing image: {str(e)}</div>'),
-            urdu_block('<div>تصویر کی پروسیسنگ میں خرابی پیش آئی۔</div>'),
-            None,
-            gr.update(interactive=False),
-            gr.update(value="", visible=False),
-            gr.update(value="", visible=False)
-        )
+    # Re-inject audio player into card HTML
+    if not is_match:
+        en_final, ur_final, _, _ = format_mismatch(crop_choice, crop_name_ur, likely_en, likely_ur, player_en, player_ur)
+    elif not has_disease:
+        en_final, ur_final, _, _ = format_healthy(crop_choice, crop_name_ur, player_en, player_ur)
+    else:
+        en_final, ur_final, _, _ = format_disease(result, crop_choice, crop_name_ur, player_en, player_ur)
 
-def clear_all():
-    en, ur = format_initial_state()
-    return (
-        None, None, en, ur, None,
-        gr.update(value=None, interactive=False),
-        gr.update(value="", visible=False),
-        gr.update(value="", visible=False)
-    )
+    # Generate PDF Report
+    pdf_path = build_pdf_report(result, image, crop_choice, crop_name_ur)
 
-init_en, init_ur = format_initial_state()
+    yield en_final, ur_final, pdf_path
 
 # ---------------------------------------------------------------------------
-# Gradio Interface
+# Gradio Interface Setup
 # ---------------------------------------------------------------------------
-with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
-    state_result = gr.State()
-
+with gr.Blocks(css=CUSTOM_CSS, title="AI Crop Health Diagnostic System") as demo:
     gr.Markdown(
-        "<h1 style='text-align: center; color: #81c784; margin-bottom: 4px; font-size: 2.2rem;'>Crop Health Diagnoser</h1>"
-        "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
+        "<h1 style='text-align: center; color: #81c784; margin-top: 10px; margin-bottom: 5px;'>🌿 AI Crop Health Diagnostic System</h1>"
+        "<p style='text-align: center; color: #a0b0a3; margin-bottom: 20px;'>Upload a crop photo to receive automated pathology diagnosis, voice summaries, and PDF report downloads.</p>"
     )
 
-    with gr.Row():
-        with gr.Column(scale=1): pass
-        with gr.Column(scale=2, elem_id="crop-select-wrap"):
-            crop_dropdown = gr.Dropdown(
-                choices=CROP_CHOICES,
-                value=None,
-                label="Step 1: Select Crop  |  مرحلہ ۱: فصل منتخب کریں",
-                interactive=True,
-            )
-        with gr.Column(scale=1): pass
+    with gr.Column(elem_id="crop-select-wrap"):
+        crop_dropdown = gr.Dropdown(
+            choices=CROP_CHOICES,
+            value='Wheat',
+            label='Step 1: Select Crop / فصل منتخب کریں',
+            interactive=True
+        )
 
     with gr.Row(elem_classes=["three-col-row"]):
-        # English Output Column
-        with gr.Column(scale=1):
-            en_output = gr.HTML(value=init_en)
-            en_audio_container = gr.HTML(value="", visible=False)
-
-        # Image Upload Column
-        with gr.Column(scale=1):
-            crop_image = gr.Image(
-                type="pil",
-                label="Step 2: Upload Crop Photo  |  مرحلہ ۲: تصویر اپلوڈ کریں",
-                elem_id="crop-image-box",
+        with gr.Column():
+            image_input = gr.Image(
+                type='pil',
+                label='Step 2: Upload Crop Image',
+                elem_id='crop-image-box'
             )
+            with gr.Row(elem_classes=["action-row"]):
+                submit_btn = gr.Button('Analyze Disease / تشخیص کریں', elem_classes=['btn-submit'])
+                clear_btn = gr.Button('Clear / صاف کریں', elem_classes=['btn-neutral'])
 
-        # Urdu Output Column
-        with gr.Column(scale=1):
-            ur_output = gr.HTML(value=init_ur)
-            ur_audio_container = gr.HTML(value="", visible=False)
+        with gr.Column():
+            en_output = gr.HTML(value=format_initial_state()[0])
 
-    with gr.Row(elem_classes=["action-row"]):
-        submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
-        clear_btn = gr.Button("Clear / صاف کریں", elem_classes=["btn-neutral"])
-        pdf_download_btn = gr.DownloadButton("Download PDF", elem_classes=["btn-neutral"], interactive=False)
+        with gr.Column():
+            ur_output = gr.HTML(value=format_initial_state()[1])
+
+    with gr.Row(style={"margin-top": "20px"}):
+        pdf_output = gr.File(label="Download Diagnostic PDF Report")
 
     submit_btn.click(
-        fn=process_diagnosis,
-        inputs=[crop_image, crop_dropdown],
-        outputs=[en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
+        fn=process_analysis,
+        inputs=[image_input, crop_dropdown],
+        outputs=[en_output, ur_output, pdf_output]
     )
 
+    def reset_interface():
+        init_en, init_ur = format_initial_state()
+        return None, 'Wheat', init_en, init_ur, None
+
     clear_btn.click(
-        fn=clear_all,
+        fn=reset_interface,
         inputs=[],
-        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
+        outputs=[image_input, crop_dropdown, en_output, ur_output, pdf_output]
     )
 
 if __name__ == "__main__":
-    demo.queue(default_concurrency_limit=10).launch()
+    demo.launch()
