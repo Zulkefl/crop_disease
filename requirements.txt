@@ -1,6 +1,7 @@
 gradio
 google-genai
 fpdf2
+pdfplumber
 arabic-reshaper
 python-bidi
 edge-tts
