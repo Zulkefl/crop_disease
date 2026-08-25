@@ -9,7 +9,8 @@ import arabic_reshaper
 from bidi.algorithm import get_display
 import edge_tts
 from fpdf import FPDF
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from PIL import Image
 import streamlit as st
 
@@ -22,19 +23,12 @@ AUDIO_DIR = "generated_audio"
 os.makedirs(REPORTS_DIR, exist_ok=True)
 os.makedirs(AUDIO_DIR, exist_ok=True)
 
-# File paths matching your Hugging Face Space repository
 URDU_FONT_PATH = "fonts/NotoNastaliqUrdu-Regular.ttf"
 BASKERVILLE_REGULAR_PATH = "fonts/LibreBaskerville-Regular.ttf"
 BASKERVILLE_BOLD_PATH = "fonts/LibreBaskerville-Bold.ttf"
 
-# Configure Gemini API
 GENAI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-if GENAI_API_KEY:
-    genai.configure(api_key=GENAI_API_KEY)
 
-# ---------------------------------------------------------------------------
-# Pathological Diagnostic System Prompt
-# ---------------------------------------------------------------------------
 SYSTEM_PROMPT = """You are an expert plant pathologist analyzing agricultural crop photos.
 
 Analyze the image provided and respond ONLY with a valid, raw JSON object matching this exact schema:
@@ -65,11 +59,7 @@ CRITICAL RULES FOR URDU TERMINOLOGY:
 """
 
 
-# ---------------------------------------------------------------------------
-# Helper Functions
-# ---------------------------------------------------------------------------
 def prepare_urdu_text_for_pdf(text: str) -> str:
-    """Cleans, reshapes, and formats Urdu text for correct RTL display in FPDF2."""
     if not text:
         return ""
     cleaned = re.sub(r"\s+", " ", str(text)).strip()
@@ -82,8 +72,6 @@ def prepare_urdu_text_for_pdf(text: str) -> str:
 
 
 def generate_audio_sync(text: str, voice: str, output_path: str):
-    """Generates TTS audio file synchronously using Edge-TTS."""
-
     async def _gen():
         communicate = edge_tts.Communicate(text, voice)
         await communicate.save(output_path)
@@ -91,18 +79,14 @@ def generate_audio_sync(text: str, voice: str, output_path: str):
     asyncio.run(_gen())
 
 
-# ---------------------------------------------------------------------------
-# Custom PDF Canvas Layout
-# ---------------------------------------------------------------------------
 class CropReportPDF(FPDF):
 
     def header(self):
-        # Double Page Frame Border (Safe from clipping)
-        self.set_draw_color(32, 56, 80)  # #203850 Dark Blue
+        self.set_draw_color(32, 56, 80)
         self.set_line_width(0.8)
         self.rect(8, 8, 194, 281)
 
-        self.set_draw_color(228, 225, 208)  # #E4E1D0 Ivory Accent Line
+        self.set_draw_color(228, 225, 208)
         self.set_line_width(0.3)
         self.rect(9.5, 9.5, 191, 278)
 
@@ -124,7 +108,6 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
     pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
 
-    # Font Setup
     en_font = "Helvetica"
     if os.path.isfile(BASKERVILLE_REGULAR_PATH):
         try:
@@ -161,7 +144,6 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
         "صحت مند" if not result.get("has_disease") else "نامعلوم",
     )
 
-    # 1. Header Banner
     pdf.set_fill_color(32, 56, 80)
     pdf.rect(12, 12, 186, 22, "F")
 
@@ -174,7 +156,6 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
     pdf.set_text_color(180, 195, 210)
     pdf.cell(186, 5, f"Generated On: {gen_time}", ln=True, align="C")
 
-    # 2. Image & Metadata Grid
     start_y = 40
 
     if pil_image:
@@ -197,7 +178,6 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
     else:
         meta_x = 14
 
-    # Metadata Column
     pdf.set_xy(meta_x, start_y)
     pdf.set_text_color(32, 56, 80)
     pdf.set_font(en_font, "B", 11)
@@ -233,7 +213,6 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
     )
     print_meta_row("Status:", status_text)
 
-    # Offset below image
     pdf.set_xy(14, max(start_y + 60, pdf.get_y() + 6))
 
     pdf.set_draw_color(210, 215, 220)
@@ -241,7 +220,6 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
     pdf.line(14, pdf.get_y(), 194, pdf.get_y())
     pdf.ln(4)
 
-    # 3. English Diagnostic Details
     pdf.set_text_color(32, 56, 80)
     pdf.set_font(en_font, "B", 11)
     pdf.cell(0, 6, "ENGLISH DIAGNOSTIC DETAILS", ln=True)
@@ -269,7 +247,6 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
     pdf.multi_cell(180, 5, result.get("diagnosis_en", "N/A"))
     pdf.ln(4)
 
-    # 4. Urdu Diagnostic Details (Using Noto Nastaliq Urdu with 10mm line spacing)
     if has_urdu_font:
         pdf.set_draw_color(210, 215, 220)
         pdf.set_line_width(0.2)
@@ -289,7 +266,6 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
 
         pdf.set_text_color(40, 40, 40)
 
-        # Urdu Symptoms
         pdf.set_font("UrduFont", "", 11)
         sym_lbl = prepare_urdu_text_for_pdf("علامات:")
         pdf.cell(0, 7, sym_lbl, ln=True, align="R")
@@ -301,7 +277,6 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
         pdf.multi_cell(180, 10, symptoms_ur, align="R")
         pdf.ln(3)
 
-        # Urdu Diagnosis
         pdf.set_font("UrduFont", "", 11)
         diag_lbl = prepare_urdu_text_for_pdf("تشخیص اور علاج:")
         pdf.cell(0, 7, diag_lbl, ln=True, align="R")
@@ -312,7 +287,6 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
         )
         pdf.multi_cell(180, 10, diagnosis_ur, align="R")
 
-    # Export filename pattern: <Crop>_<Disease>_Report.pdf
     safe_crop = re.sub(r"[^a-zA-Z0-9]", "_", crop_en).strip("_")
     safe_disease = re.sub(r"[^a-zA-Z0-9]", "_", disease_en).strip("_")
     pdf_filename = f"{safe_crop}_{safe_disease}_Report.pdf"
@@ -322,31 +296,26 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
     return output_path
 
 
-# ---------------------------------------------------------------------------
-# Gemini Vision Pipeline
-# ---------------------------------------------------------------------------
 def analyze_crop_image(image: Image.Image, selected_crop: str) -> dict:
     if not GENAI_API_KEY:
         return {"error": "GEMINI_API_KEY environment variable is missing."}
 
-    model = genai.GenerativeModel(
-        model_name="gemini-1.5-flash",
-        generation_config={"response_mime_type": "application/json"},
-    )
-
-    prompt = SYSTEM_PROMPT.replace("<<CROP_NAME>>", selected_crop)
-
     try:
-        response = model.generate_content([prompt, image])
-        result = json.loads(response.text)
-        return result
+        client = genai.Client(api_key=GENAI_API_KEY)
+        prompt = SYSTEM_PROMPT.replace("<<CROP_NAME>>", selected_crop)
+
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=[prompt, image],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json"
+            ),
+        )
+        return json.loads(response.text)
     except Exception as e:
         return {"error": f"Failed to analyze image: {str(e)}"}
 
 
-# ---------------------------------------------------------------------------
-# Streamlit Interface
-# ---------------------------------------------------------------------------
 def main():
     st.set_page_config(
         page_title="Crop Health Diagnostic System", page_icon="🌾", layout="wide"
@@ -355,29 +324,10 @@ def main():
     st.markdown(
         """
         <style>
-        .stApp {
-            background-color: #121e28;
-            color: #E4E1D0;
-        }
-        .main-header {
-            color: #E4E1D0;
-            font-size: 24px;
-            font-weight: bold;
-            border-bottom: 2px solid #203850;
-            padding-bottom: 8px;
-            margin-bottom: 20px;
-        }
-        div.stButton > button {
-            background-color: #203850;
-            color: #E4E1D0;
-            border-radius: 0px;
-            border: 1px solid #E4E1D0;
-            font-weight: bold;
-        }
-        div.stButton > button:hover {
-            background-color: #E4E1D0;
-            color: #203850;
-        }
+        .stApp { background-color: #121e28; color: #E4E1D0; }
+        .main-header { color: #E4E1D0; font-size: 24px; font-weight: bold; border-bottom: 2px solid #203850; padding-bottom: 8px; margin-bottom: 20px; }
+        div.stButton > button { background-color: #203850; color: #E4E1D0; border-radius: 0px; border: 1px solid #E4E1D0; font-weight: bold; }
+        div.stButton > button:hover { background-color: #E4E1D0; color: #203850; }
         </style>
     """,
         unsafe_allow_html=True,
@@ -474,7 +424,6 @@ def main():
 
             st.markdown("---")
 
-            # PDF Generation & Download
             pdf_path = build_pdf_report(res, img, crop_name)
 
             if os.path.exists(pdf_path):
