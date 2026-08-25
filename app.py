@@ -99,6 +99,88 @@ def create_tts_audio(text, lang='en'):
     
     return generate_speech(text.strip(), selected_voice, filepath)
 
+def build_wavesurfer_player_html(audio_file_path, player_id, label_text, is_rtl=False):
+    if not audio_file_path or not os.path.exists(audio_file_path):
+        return ""
+    
+    try:
+        with open(audio_file_path, "rb") as f:
+            b64_data = base64.b64encode(f.read()).decode("utf-8")
+    except Exception as e:
+        print(f"Error reading audio file for Wavesurfer: {e}")
+        return ""
+
+    direction_style = "direction: rtl; text-align: right;" if is_rtl else "direction: ltr; text-align: left;"
+    align_style = "justify-content: flex-end;" if is_rtl else "justify-content: flex-start;"
+    
+    html = f'''
+    <div style="background: #1b241e; border: 1.5px solid #2e4032; border-radius: 8px; padding: 14px; margin-top: 12px; {direction_style}">
+        <div style="font-size: 0.85rem; color: #81c784; margin-bottom: 10px; font-weight: 600;">{label_text}</div>
+        <div id="{player_id}" style="width: 100%; min-height: 48px;"></div>
+        <div style="display: flex; gap: 10px; margin-top: 12px; align-items: center; {align_style}">
+            <button onclick="window.togglePlayWave('{player_id}')" id="btn-play-{player_id}" style="background: #2e7d32; color: #ffffff; border: none; padding: 7px 16px; border-radius: 4px; cursor: pointer; font-size: 0.85rem; font-weight: 600;">Play</button>
+            <button onclick="window.stopWave('{player_id}')" style="background: #253327; color: #e4ebe5; border: 1px solid #384d3b; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">Stop</button>
+        </div>
+    </div>
+    <script>
+        (function() {{
+            if (!window.wavesurferInstances) window.wavesurferInstances = {};
+            
+            function initPlayer() {{
+                if (typeof WaveSurfer === 'undefined') {{
+                    setTimeout(initPlayer, 100);
+                    return;
+                }}
+                if (window.wavesurferInstances['{player_id}']) {{
+                    try {{ window.wavesurferInstances['{player_id}'].destroy(); }} catch(e) {{}}
+                }}
+                const ws = WaveSurfer.create({{
+                    container: '#{player_id}',
+                    waveColor: '#2e4032',
+                    progressColor: '#81c784',
+                    cursorColor: '#ffffff',
+                    barWidth: 2,
+                    barGap: 3,
+                    height: 48,
+                    url: 'data:audio/mp3;base64,{b64_data}'
+                }});
+                
+                ws.on('finish', function() {{
+                    const btn = document.getElementById('btn-play-{player_id}');
+                    if (btn) btn.innerText = 'Play';
+                }});
+                
+                window.wavesurferInstances['{player_id}'] = ws;
+            }}
+            initPlayer();
+        }})();
+
+        if (!window.togglePlayWave) {{
+            window.togglePlayWave = function(id) {{
+                const ws = window.wavesurferInstances[id];
+                const btn = document.getElementById('btn-play-' + id);
+                if (ws) {{
+                    ws.playPause();
+                    if (btn) {{
+                        btn.innerText = ws.isPlaying() ? 'Pause' : 'Play';
+                    }}
+                }}
+            }};
+        }}
+        if (!window.stopWave) {{
+            window.stopWave = function(id) {{
+                const ws = window.wavesurferInstances[id];
+                const btn = document.getElementById('btn-play-' + id);
+                if (ws) {{
+                    ws.stop();
+                    if (btn) btn.innerText = 'Play';
+                }}
+            }};
+        }}
+    </script>
+    '''
+    return html
+
 def log_diagnosis(crop_choice, result):
     try:
         entry = {
@@ -308,29 +390,6 @@ html, body {
     padding: 0 !important;
 }
 
-.compact-audio-player {
-    border-radius: 10px !important;
-    background: #1b241e !important;
-    border: 1.5px solid #2e4032 !important;
-}
-
-.voice-guide-en {
-    font-size: 0.85rem;
-    color: #81c784;
-    margin: 14px 0 6px 2px;
-    font-weight: 500;
-}
-
-.voice-guide-ur {
-    font-size: 0.9rem;
-    color: #81c784;
-    margin: 14px 2px 6px 0;
-    text-align: right;
-    direction: rtl;
-    font-family: 'Noto Nastaliq Urdu', serif !important;
-    font-weight: 500;
-}
-
 #crop-image-box { border: 2px dashed #388e3c !important; border-radius: 12px !important; background: #161e17 !important; min-height: 380px !important; }
 
 .action-row { display: flex !important; gap: 14px !important; margin-top: 20px !important; }
@@ -347,6 +406,8 @@ html, body {
     100% { transform: rotate(450deg); box-shadow: 0 6px 12px 0 #81c784 inset; }
 }
 '''
+
+HEAD_JS = '<script src="https://unpkg.com/wavesurfer.js@7"></script>'
 
 def urdu_block(inner_html):
     return f'<div class="result-card urdu-block">{inner_html}</div>'
@@ -535,19 +596,19 @@ def process_diagnosis(pil_image, crop_choice):
             urdu_block(f'<div>{msg_ur}</div>'),
             None,
             gr.update(interactive=False),
-            gr.update(visible=False),
-            gr.update(visible=False)
+            gr.update(value="", visible=False),
+            gr.update(value="", visible=False)
         )
         return
 
-    # Loading yield: UI Audio Players are hidden (visible=False) during analysis
+    # Yield step 1: Hide Wavesurfer UI containers during AI diagnostic processing
     yield (
         get_loader_html_en(),
         get_loader_html_ur(),
         None,
         gr.update(interactive=False),
-        gr.update(value=None, visible=False, autoplay=False),
-        gr.update(value=None, visible=False, autoplay=False)
+        gr.update(value="", visible=False),
+        gr.update(value="", visible=False)
     )
 
     try:
@@ -567,14 +628,17 @@ def process_diagnosis(pil_image, crop_choice):
         en_audio_file = create_tts_audio(en_text, lang='en')
         ur_audio_file = create_tts_audio(ur_text, lang='ur')
 
-        # Reveal Wavesurfer.js Audio Players once analysis finishes
+        en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Wavesurfer.js Audio Summary (EN)", is_rtl=False)
+        ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "Wavesurfer.js صوتی خلاصہ", is_rtl=True)
+
+        # Yield step 2: Display generated Wavesurfer.js players when processing completes
         yield (
             en_html,
             ur_html,
             res,
             gr.update(value=pdf_path, interactive=True),
-            gr.update(value=en_audio_file, visible=True, autoplay=False),
-            gr.update(value=ur_audio_file, visible=True, autoplay=False)
+            gr.update(value=en_wave_html, visible=True),
+            gr.update(value=ur_wave_html, visible=True)
         )
 
     except Exception as e:
@@ -583,8 +647,8 @@ def process_diagnosis(pil_image, crop_choice):
             urdu_block('<div>تصویر کی پروسیسنگ میں خرابی پیش آئی۔</div>'),
             None,
             gr.update(interactive=False),
-            gr.update(visible=False),
-            gr.update(visible=False)
+            gr.update(value="", visible=False),
+            gr.update(value="", visible=False)
         )
 
 def clear_all():
@@ -592,8 +656,8 @@ def clear_all():
     return (
         None, None, en, ur, None,
         gr.update(value=None, interactive=False),
-        gr.update(value=None, visible=False, autoplay=False),
-        gr.update(value=None, visible=False, autoplay=False)
+        gr.update(value="", visible=False),
+        gr.update(value="", visible=False)
     )
 
 init_en, init_ur = format_initial_state()
@@ -601,7 +665,7 @@ init_en, init_ur = format_initial_state()
 # ---------------------------------------------------------------------------
 # Gradio Interface
 # ---------------------------------------------------------------------------
-with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
+with gr.Blocks(css=CUSTOM_CSS, head=HEAD_JS, title="Crop Health Diagnoser") as demo:
     state_result = gr.State()
 
     gr.Markdown(
@@ -621,17 +685,10 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         with gr.Column(scale=1): pass
 
     with gr.Row(elem_classes=["three-col-row"]):
-        # English Column
+        # English Output Column
         with gr.Column(scale=1):
             en_output = gr.HTML(value=init_en)
-            gr.HTML('<p class="voice-guide-en">Wavesurfer.js Audio Summary:</p>')
-            en_audio = gr.Audio(
-                label="Wavesurfer.js Audio Player (EN)",
-                autoplay=False,
-                interactive=False,
-                visible=False,
-                elem_classes=["compact-audio-player"]
-            )
+            en_audio_container = gr.HTML(value="", visible=False)
 
         # Image Upload Column
         with gr.Column(scale=1):
@@ -641,17 +698,10 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
                 elem_id="crop-image-box",
             )
 
-        # Urdu Column
+        # Urdu Output Column
         with gr.Column(scale=1):
             ur_output = gr.HTML(value=init_ur)
-            gr.HTML('<p class="voice-guide-ur">Wavesurfer.js صوتی خلاصہ:</p>')
-            ur_audio = gr.Audio(
-                label="Wavesurfer.js Audio Player (UR)",
-                autoplay=False,
-                interactive=False,
-                visible=False,
-                elem_classes=["compact-audio-player"]
-            )
+            ur_audio_container = gr.HTML(value="", visible=False)
 
     with gr.Row(elem_classes=["action-row"]):
         submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
@@ -661,13 +711,13 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     submit_btn.click(
         fn=process_diagnosis,
         inputs=[crop_image, crop_dropdown],
-        outputs=[en_output, ur_output, state_result, pdf_download_btn, en_audio, ur_audio],
+        outputs=[en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
     )
 
     clear_btn.click(
         fn=clear_all,
         inputs=[],
-        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio, ur_audio],
+        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
     )
 
 if __name__ == "__main__":
