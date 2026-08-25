@@ -11,8 +11,8 @@ import edge_tts
 from fpdf import FPDF
 from google import genai
 from google.genai import types
+import gradio as gr
 from PIL import Image
-import streamlit as st
 
 # ---------------------------------------------------------------------------
 # Global Configurations & Repository Font Paths
@@ -23,6 +23,7 @@ AUDIO_DIR = "generated_audio"
 os.makedirs(REPORTS_DIR, exist_ok=True)
 os.makedirs(AUDIO_DIR, exist_ok=True)
 
+# Exact font filenames in your repo fonts/ directory
 URDU_FONT_PATH = "fonts/NotoNastaliqUrdu-Regular.ttf"
 BASKERVILLE_REGULAR_PATH = "fonts/LibreBaskerville-Regular.ttf"
 BASKERVILLE_BOLD_PATH = "fonts/LibreBaskerville-Bold.ttf"
@@ -59,7 +60,11 @@ CRITICAL RULES FOR URDU TERMINOLOGY:
 """
 
 
+# ---------------------------------------------------------------------------
+# Text & Audio Processing
+# ---------------------------------------------------------------------------
 def prepare_urdu_text_for_pdf(text: str) -> str:
+    """Cleans, reshapes, and applies RTL layout ordering for Urdu text in FPDF2."""
     if not text:
         return ""
     cleaned = re.sub(r"\s+", " ", str(text)).strip()
@@ -72,6 +77,8 @@ def prepare_urdu_text_for_pdf(text: str) -> str:
 
 
 def generate_audio_sync(text: str, voice: str, output_path: str):
+    """Generates TTS audio file synchronously using Edge-TTS."""
+
     async def _gen():
         communicate = edge_tts.Communicate(text, voice)
         await communicate.save(output_path)
@@ -79,6 +86,9 @@ def generate_audio_sync(text: str, voice: str, output_path: str):
     asyncio.run(_gen())
 
 
+# ---------------------------------------------------------------------------
+# FPDF Canvas Layout Engine
+# ---------------------------------------------------------------------------
 class CropReportPDF(FPDF):
 
     def header(self):
@@ -144,6 +154,7 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
         "صحت مند" if not result.get("has_disease") else "نامعلوم",
     )
 
+    # Top Header Banner
     pdf.set_fill_color(32, 56, 80)
     pdf.rect(12, 12, 186, 22, "F")
 
@@ -220,6 +231,7 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
     pdf.line(14, pdf.get_y(), 194, pdf.get_y())
     pdf.ln(4)
 
+    # English Section
     pdf.set_text_color(32, 56, 80)
     pdf.set_font(en_font, "B", 11)
     pdf.cell(0, 6, "ENGLISH DIAGNOSTIC DETAILS", ln=True)
@@ -247,6 +259,7 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
     pdf.multi_cell(180, 5, result.get("diagnosis_en", "N/A"))
     pdf.ln(4)
 
+    # Urdu Section
     if has_urdu_font:
         pdf.set_draw_color(210, 215, 220)
         pdf.set_line_width(0.2)
@@ -296,6 +309,9 @@ def build_pdf_report(result: dict, pil_image: Image.Image, crop_select_en: str) 
     return output_path
 
 
+# ---------------------------------------------------------------------------
+# Gemini Pipeline
+# ---------------------------------------------------------------------------
 def analyze_crop_image(image: Image.Image, selected_crop: str) -> dict:
     if not GENAI_API_KEY:
         return {"error": "GEMINI_API_KEY environment variable is missing."}
@@ -316,125 +332,111 @@ def analyze_crop_image(image: Image.Image, selected_crop: str) -> dict:
         return {"error": f"Failed to analyze image: {str(e)}"}
 
 
-def main():
-    st.set_page_config(
-        page_title="Crop Health Diagnostic System", page_icon="🌾", layout="wide"
-    )
-
-    st.markdown(
-        """
-        <style>
-        .stApp { background-color: #121e28; color: #E4E1D0; }
-        .main-header { color: #E4E1D0; font-size: 24px; font-weight: bold; border-bottom: 2px solid #203850; padding-bottom: 8px; margin-bottom: 20px; }
-        div.stButton > button { background-color: #203850; color: #E4E1D0; border-radius: 0px; border: 1px solid #E4E1D0; font-weight: bold; }
-        div.stButton > button:hover { background-color: #E4E1D0; color: #203850; }
-        </style>
-    """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown(
-        "<div class='main-header'>AI CROP DISEASE IDENTIFICATION & DIAGNOSTIC SYSTEM</div>",
-        unsafe_allow_html=True,
-    )
-
-    col1, col2 = st.columns([1, 1.2])
-
-    with col1:
-        st.subheader("Step 1: Input Parameters")
-        selected_crop = st.selectbox(
-            "Select Crop Type / فصل منتخب کریں",
-            [
-                "Rice",
-                "Wheat",
-                "Cotton",
-                "Sugarcane",
-                "Maize",
-                "Safflower",
-                "Sunflower",
-                "Turmeric",
-                "Chili",
-                "Sesamum",
-                "Jowar",
-                "Bajra",
-            ],
+# ---------------------------------------------------------------------------
+# Gradio Pipeline Handler
+# ---------------------------------------------------------------------------
+def process_diagnosis(image, selected_crop):
+    if image is None:
+        return (
+            "### Error\nPlease upload a leaf image.",
+            "",
+            None,
+            None,
+            None,
         )
 
-        uploaded_file = st.file_uploader(
-            "Upload Crop Leaf Image / تصویر اپ لوڈ کریں",
-            type=["jpg", "jpeg", "png"],
-        )
+    result = analyze_crop_image(image, selected_crop)
+    if "error" in result:
+        return f"### Error\n{result['error']}", "", None, None, None
 
-        if uploaded_file:
-            image = Image.open(uploaded_file)
-            st.image(
-                image, caption="Uploaded Image Preview", use_container_width=True
+    crop_en = result.get("crop_name_en", selected_crop)
+    disease_en = result.get(
+        "disease_name_en",
+        "Healthy" if not result.get("has_disease") else "Unknown",
+    )
+    symptoms_en = result.get("symptoms_en", "N/A")
+    diagnosis_en = result.get("diagnosis_en", "N/A")
+
+    crop_ur = result.get("crop_name_ur", "")
+    disease_ur = result.get("disease_name_ur", "")
+    symptoms_ur = result.get("symptoms_ur", "")
+    diagnosis_ur = result.get("diagnosis_ur", "")
+
+    en_summary = f"### English Diagnostic Summary\n- **Crop:** {crop_en}\n- **Disease:** {disease_en}\n\n**Symptoms:**\n{symptoms_en}\n\n**Diagnosis & Remedy:**\n{diagnosis_en}"
+    ur_summary = f"### خلاصہ تشخیص (اردو)\n- **فصل:** {crop_ur}\n- **بیماری:** {disease_ur}\n\n**علامات:**\n{symptoms_ur}\n\n**تشخیص اور علاج:**\n{diagnosis_ur}"
+
+    en_audio_path = os.path.join(AUDIO_DIR, "en_diagnosis.mp3")
+    ur_audio_path = os.path.join(AUDIO_DIR, "ur_diagnosis.mp3")
+
+    en_text = f"Crop: {crop_en}. Disease: {disease_en}. Symptoms: {symptoms_en}. Management: {diagnosis_en}"
+    ur_text = f"فصل: {crop_ur}. بیماری: {disease_ur}. علامات: {symptoms_ur}. علاج: {diagnosis_ur}"
+
+    try:
+        generate_audio_sync(en_text, "en-US-AvaNeural", en_audio_path)
+    except Exception:
+        en_audio_path = None
+
+    try:
+        generate_audio_sync(ur_text, "ur-PK-UzmaNeural", ur_audio_path)
+    except Exception:
+        ur_audio_path = None
+
+    pdf_path = build_pdf_report(result, image, selected_crop)
+
+    return en_summary, ur_summary, en_audio_path, ur_audio_path, pdf_path
+
+
+# ---------------------------------------------------------------------------
+# Gradio Interface
+# ---------------------------------------------------------------------------
+with gr.Blocks(title="Crop Health Diagnostic System") as demo:
+    gr.Markdown("# 🌾 AI CROP DISEASE IDENTIFICATION & DIAGNOSTIC SYSTEM")
+
+    with gr.Row():
+        with gr.Column():
+            crop_input = gr.Dropdown(
+                choices=[
+                    "Rice",
+                    "Wheat",
+                    "Cotton",
+                    "Sugarcane",
+                    "Maize",
+                    "Safflower",
+                    "Sunflower",
+                    "Turmeric",
+                    "Chili",
+                    "Sesamum",
+                    "Jowar",
+                    "Bajra",
+                ],
+                value="Rice",
+                label="Select Crop Type / فصل منتخب کریں",
             )
+            image_input = gr.Image(
+                type="pil", label="Upload Crop Leaf Image / تصویر اپ لوڈ کریں"
+            )
+            analyze_btn = gr.Button("Analyze Crop Health", variant="primary")
 
-            if st.button("Analyze Crop Health", type="primary"):
-                with st.spinner("Analyzing diagnostic features..."):
-                    result = analyze_crop_image(image, selected_crop)
+        with gr.Column():
+            with gr.Row():
+                en_output = gr.Markdown(label="English Summary")
+                ur_output = gr.Markdown(label="اردو خلاصہ")
 
-                    if "error" in result:
-                        st.error(result["error"])
-                    else:
-                        st.session_state["analysis_result"] = result
-                        st.session_state["uploaded_image"] = image
-                        st.session_state["selected_crop"] = selected_crop
-
-    with col2:
-        st.subheader("Step 2: Diagnostic Results")
-
-        if "analysis_result" in st.session_state:
-            res = st.session_state["analysis_result"]
-            img = st.session_state["uploaded_image"]
-            crop_name = st.session_state["selected_crop"]
-
-            res_col_en, res_col_ur = st.columns(2)
-
-            with res_col_en:
-                st.markdown("### English Summary")
-                st.write(f"**Crop:** {res.get('crop_name_en', crop_name)}")
-                st.write(
-                    f"**Disease:** {res.get('disease_name_en', 'Unknown')}"
+            with gr.Row():
+                en_audio = gr.Audio(
+                    label="English Voice Diagnostics", type="filepath"
                 )
-                st.write(f"**Symptoms:** {res.get('symptoms_en', '')}")
-                st.write(
-                    f"**Diagnosis & Remedy:** {res.get('diagnosis_en', '')}"
+                ur_audio = gr.Audio(
+                    label="Urdu Voice Diagnostics / اردو آواز", type="filepath"
                 )
 
-                if st.button("🔊 Play English Audio"):
-                    audio_path = os.path.join(AUDIO_DIR, "en_diagnosis.mp3")
-                    text = f"Crop: {res.get('crop_name_en')}. Disease: {res.get('disease_name_en')}. Symptoms: {res.get('symptoms_en')}. Management: {res.get('diagnosis_en')}"
-                    generate_audio_sync(text, "en-US-AvaNeural", audio_path)
-                    st.audio(audio_path)
+            pdf_output = gr.File(label="Download Professional PDF Report")
 
-            with res_col_ur:
-                st.markdown("### اردو خلاصہ")
-                st.write(f"**فصل:** {res.get('crop_name_ur', '')}")
-                st.write(f"**بیماری:** {res.get('disease_name_ur', '')}")
-                st.write(f"**علامات:** {res.get('symptoms_ur', '')}")
-                st.write(f"**تشخیص اور علاج:** {res.get('diagnosis_ur', '')}")
-
-                if st.button("🔊 اردو آواز سنیں"):
-                    audio_path = os.path.join(AUDIO_DIR, "ur_diagnosis.mp3")
-                    text = f"فصل: {res.get('crop_name_ur')}. بیماری: {res.get('disease_name_ur')}. علامات: {res.get('symptoms_ur')}. علاج: {res.get('diagnosis_ur')}"
-                    generate_audio_sync(text, "ur-PK-UzmaNeural", audio_path)
-                    st.audio(audio_path)
-
-            st.markdown("---")
-
-            pdf_path = build_pdf_report(res, img, crop_name)
-
-            if os.path.exists(pdf_path):
-                with open(pdf_path, "rb") as pdf_file:
-                    st.download_button(
-                        label="📄 Download Professional PDF Report",
-                        data=pdf_file,
-                        file_name=os.path.basename(pdf_path),
-                        mime="application/pdf",
-                    )
-
+    analyze_btn.click(
+        fn=process_diagnosis,
+        inputs=[image_input, crop_input],
+        outputs=[en_output, ur_output, en_audio, ur_audio, pdf_output],
+    )
 
 if __name__ == "__main__":
-    main()
+    demo.launch()
