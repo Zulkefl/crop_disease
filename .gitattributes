@@ -44,3 +44,11 @@ fonts/NotoNastaliqUrdu-Regular.ttf filter=lfs diff=lfs merge=lfs -text
 fonts/LibreBaskerville-Bold.ttf filter=lfs diff=lfs merge=lfs -text
 fonts/LibreBaskerville-Italic.ttf filter=lfs diff=lfs merge=lfs -text
 fonts/LibreBaskerville-Regular.ttf filter=lfs diff=lfs merge=lfs -text
+reference_docs/Barley-Disease-plantvillage.pdf filter=lfs diff=lfs merge=lfs -text
+reference_docs/Criander-disease-PlantVillage.pdf filter=lfs diff=lfs merge=lfs -text
+reference_docs/Gram-Disease-PLantVillage.pdf filter=lfs diff=lfs merge=lfs -text
+reference_docs/Mustard-Diseases-PlantVillage.pdf filter=lfs diff=lfs merge=lfs -text
+reference_docs/Onion-Disease-Plantvillage.pdf filter=lfs diff=lfs merge=lfs -text
+reference_docs/Potato-Disease-plantvillage.pdf filter=lfs diff=lfs merge=lfs -text
+reference_docs/Tobacco-disease-PlantVillage.pdf filter=lfs diff=lfs merge=lfs -text
+reference_docs/Tomato-Disease-PlantVillage.pdf filter=lfs diff=lfs merge=lfs -text
