@@ -52,8 +52,8 @@ LOG_PATH = '/tmp/crop_disease_reports/diagnosis_log.jsonl'
 
 PKT = timezone(timedelta(hours=5))
 
-# Dedicated Professional Voice Endpoints
-VOICE_EN = "en-US-BrianNeural"
+# Dedicated Pair A Neural Voice Configuration (High Clarity Primary)
+VOICE_EN = "en-US-AvaNeural"
 VOICE_UR = "ur-PK-UzmaNeural"
 
 # ---------------------------------------------------------------------------
@@ -63,9 +63,9 @@ LOADING_ANNOUNCEMENT_TEXT = "Your crop photo is being analyzed by our AI diagnos
 LOADING_AUDIO_PATH = os.path.join(REPORTS_DIR, 'loading_announcement.mp3')
 
 def generate_speech(text: str, voice: str, filepath: str):
-    """Generates studio-quality neural speech using edge-tts."""
+    """Generates studio-quality neural speech using edge-tts at rate -5% for optimal field clarity."""
     async def _generate():
-        communicate = edge_tts.Communicate(text, voice)
+        communicate = edge_tts.Communicate(text, voice, rate="-5%")
         await communicate.save(filepath)
 
     try:
