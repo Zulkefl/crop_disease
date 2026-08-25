@@ -108,121 +108,75 @@ def build_wavesurfer_player_html(audio_file_path, player_id, label_text, is_rtl=
         with open(audio_file_path, "rb") as f:
             b64_data = base64.b64encode(f.read()).decode("utf-8")
     except Exception as e:
-        print(f"Error reading audio file for Wavesurfer: {e}")
+        print(f"Error reading audio file: {e}")
         return ""
 
     direction_style = "direction: rtl; text-align: right;" if is_rtl else "direction: ltr; text-align: left;"
-    align_style = "justify-content: flex-end;" if is_rtl else "justify-content: flex-start;"
+    align_style = "flex-direction: row-reverse;" if is_rtl else "flex-direction: row;"
     
     html = f'''
-    <div style="background: linear-gradient(145deg, #1e2a22, #16201a); border: 1px solid #2e4032; border-radius: 12px; padding: 16px; margin-top: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.35); {direction_style}">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <span style="font-size: 0.85rem; color: #81c784; font-weight: 600; letter-spacing: 0.3px;">{label_text}</span>
-            <span id="time-{player_id}" style="font-size: 0.75rem; color: #a0b0a3; font-family: monospace; background: #121814; padding: 2px 8px; border-radius: 4px; border: 1px solid #253327;">00:00 / 00:00</span>
+    <div style="background: #141c16; border: 1px solid #2e4032; border-radius: 8px; padding: 10px 12px; margin-top: 12px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.3); {direction_style}">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="font-size: 0.8rem; color: #81c784; font-weight: 600;">{label_text}</span>
+            <span id="time-{player_id}" style="font-size: 0.75rem; color: #a0b0a3; font-family: monospace; white-space: nowrap; background: #0c100d; padding: 2px 6px; border-radius: 4px; border: 1px solid #223025;">00:00 / 00:00</span>
         </div>
         
-        <div id="{player_id}" style="width: 100%; min-height: 48px; cursor: pointer;"></div>
+        <audio id="audio-{player_id}" src="data:audio/mp3;base64,{b64_data}" preload="metadata" style="display:none;"
+            ontimeupdate="(function(a){{
+                var t = document.getElementById('time-{player_id}');
+                var p = document.getElementById('progress-{player_id}');
+                function fmt(s){{ if(isNaN(s)||!isFinite(s)) return '00:00'; var m=Math.floor(s/60), sec=Math.floor(s%60); return (m<10?'0'+m:m)+':'+(sec<10?'0'+sec:sec); }}
+                if(t && a.duration) t.innerText = fmt(a.currentTime) + ' / ' + fmt(a.duration);
+                if(p && a.duration) p.style.width = ((a.currentTime / a.duration) * 100) + '%';
+            }})(this)"
+            onloadedmetadata="(function(a){{
+                var t = document.getElementById('time-{player_id}');
+                function fmt(s){{ if(isNaN(s)||!isFinite(s)) return '00:00'; var m=Math.floor(s/60), sec=Math.floor(s%60); return (m<10?'0'+m:m)+':'+(sec<10?'0'+sec:sec); }}
+                if(t && a.duration) t.innerText = '00:00 / ' + fmt(a.duration);
+            }})(this)"
+            onplay="(function(){{
+                var p = document.getElementById('icon-play-{player_id}');
+                var pa = document.getElementById('icon-pause-{player_id}');
+                if(p) p.style.display='none';
+                if(pa) pa.style.display='block';
+            }})()"
+            onpause="(function(){{
+                var p = document.getElementById('icon-play-{player_id}');
+                var pa = document.getElementById('icon-pause-{player_id}');
+                if(p) p.style.display='block';
+                if(pa) pa.style.display='none';
+            }})()"
+            onended="(function(a){{
+                var p = document.getElementById('icon-play-{player_id}');
+                var pa = document.getElementById('icon-pause-{player_id}');
+                var pr = document.getElementById('progress-{player_id}');
+                var t = document.getElementById('time-{player_id}');
+                function fmt(s){{ if(isNaN(s)||!isFinite(s)) return '00:00'; var m=Math.floor(s/60), sec=Math.floor(s%60); return (m<10?'0'+m:m)+':'+(sec<10?'0'+sec:sec); }}
+                if(p) p.style.display='block';
+                if(pa) pa.style.display='none';
+                if(pr) pr.style.width='0%';
+                if(t && a.duration) t.innerText = '00:00 / ' + fmt(a.duration);
+                a.currentTime = 0;
+            }})(this)"
+        ></audio>
         
-        <div style="display: flex; gap: 10px; margin-top: 12px; align-items: center; {align_style}">
-            <button onclick="window.togglePlayWave('{player_id}')" id="btn-play-{player_id}" style="background: #2e7d32; color: #ffffff; border: none; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s ease, transform 0.1s ease; box-shadow: 0 2px 6px rgba(0,0,0,0.25);" title="Play / Pause">
-                <svg id="icon-play-{player_id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                <svg id="icon-pause-{player_id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        <div style="display: flex; align-items: center; gap: 10px; {align_style}">
+            <button type="button" onclick="(function(){{ var a=document.getElementById('audio-{player_id}'); if(!a)return; if(a.paused){{ document.querySelectorAll('audio').forEach(function(el){{ if(el!==a&&!el.paused)el.pause(); }}); a.play(); }}else{{ a.pause(); }} }})()" id="btn-play-{player_id}" style="background: #2e7d32; color: #ffffff; border: none; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;" title="Play / Pause">
+                <svg id="icon-play-{player_id}" width="14" height="14" viewBox="0 0 24 24" fill="#ffffff" style="display:block;"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="icon-pause-{player_id}" width="14" height="14" viewBox="0 0 24 24" fill="#ffffff" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
             </button>
-            
-            <button onclick="window.stopWave('{player_id}')" style="background: #253327; color: #a0b0a3; border: 1px solid #384d3b; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s ease;" title="Stop">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z"/></svg>
+
+            <div style="flex-grow: 1; display: flex; align-items: center; cursor: pointer; padding: 4px 0;" onclick="(function(e){{ var a=document.getElementById('audio-{player_id}'); var track=e.currentTarget; if(!a||!track)return; var rect=track.getBoundingClientRect(); var pos=(e.clientX-rect.left)/rect.width; if(a.duration) a.currentTime=pos*a.duration; }})(event)">
+                <div style="width: 100%; height: 6px; background: #223025; border-radius: 3px; position: relative; overflow: hidden;">
+                    <div id="progress-{player_id}" style="width: 0%; height: 100%; background: linear-gradient(90deg, #388e3c, #81c784); border-radius: 3px;"></div>
+                </div>
+            </div>
+
+            <button type="button" onclick="(function(){{ var a=document.getElementById('audio-{player_id}'); if(!a)return; a.pause(); a.currentTime=0; var pr=document.getElementById('progress-{player_id}'); if(pr)pr.style.width='0%'; }})()" style="background: #253327; color: #a0b0a3; border: 1px solid #384d3b; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;" title="Stop">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="#a0b0a3"><path d="M6 6h12v12H6z"/></svg>
             </button>
         </div>
     </div>
-    <script>
-        (function() {{
-            if (!window.wavesurferInstances) window.wavesurferInstances = {{}};
-            
-            function fmtTime(sec) {{
-                if (isNaN(sec) || !isFinite(sec)) return '00:00';
-                const m = Math.floor(sec / 60);
-                const s = Math.floor(sec % 60);
-                return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
-            }}
-
-            function updateTimeDisplay(ws) {{
-                const timeEl = document.getElementById('time-{player_id}');
-                if (timeEl && ws) {{
-                    const cur = fmtTime(ws.getCurrentTime());
-                    const dur = fmtTime(ws.getDuration());
-                    timeEl.innerText = cur + ' / ' + dur;
-                }}
-            }}
-
-            function initPlayer() {{
-                if (typeof WaveSurfer === 'undefined') {{
-                    setTimeout(initPlayer, 100);
-                    return;
-                }}
-                if (window.wavesurferInstances['{player_id}']) {{
-                    try {{ window.wavesurferInstances['{player_id}'].destroy(); }} catch(e) {{}}
-                }}
-                const ws = WaveSurfer.create({{
-                    container: '#{player_id}',
-                    waveColor: '#2e4032',
-                    progressColor: '#81c784',
-                    cursorColor: '#a7f3d0',
-                    cursorWidth: 2,
-                    barWidth: 3,
-                    barGap: 3,
-                    barRadius: 3,
-                    height: 48,
-                    url: 'data:audio/mp3;base64,{b64_data}'
-                }});
-
-                ws.on('ready', function() {{ updateTimeDisplay(ws); }});
-                ws.on('audioprocess', function() {{ updateTimeDisplay(ws); }});
-                ws.on('seeking', function() {{ updateTimeDisplay(ws); }});
-                
-                ws.on('play', function() {{
-                    const p = document.getElementById('icon-play-{player_id}');
-                    const pa = document.getElementById('icon-pause-{player_id}');
-                    if (p) p.style.display = 'none';
-                    if (pa) pa.style.display = 'inline-block';
-                }});
-
-                ws.on('pause', function() {{
-                    const p = document.getElementById('icon-play-{player_id}');
-                    const pa = document.getElementById('icon-pause-{player_id}');
-                    if (p) p.style.display = 'inline-block';
-                    if (pa) pa.style.display = 'none';
-                }});
-
-                ws.on('finish', function() {{
-                    const p = document.getElementById('icon-play-{player_id}');
-                    const pa = document.getElementById('icon-pause-{player_id}');
-                    if (p) p.style.display = 'inline-block';
-                    if (pa) pa.style.display = 'none';
-                    ws.setTime(0);
-                    updateTimeDisplay(ws);
-                }});
-                
-                window.wavesurferInstances['{player_id}'] = ws;
-            }}
-            initPlayer();
-        }})();
-
-        if (!window.togglePlayWave) {{
-            window.togglePlayWave = function(id) {{
-                const ws = window.wavesurferInstances[id];
-                if (ws) ws.playPause();
-            }};
-        }}
-        if (!window.stopWave) {{
-            window.stopWave = function(id) {{
-                const ws = window.wavesurferInstances[id];
-                if (ws) {{
-                    ws.stop();
-                    ws.setTime(0);
-                }}
-            }};
-        }}
-    </script>
     '''
     return html
 
@@ -396,24 +350,15 @@ html, body {
     padding-bottom: 40px !important;
 }
 
-#crop-select-wrap, 
-#crop-select-wrap *, 
-#crop-select-wrap select, 
-#crop-select-wrap input,
-#crop-select-wrap .wrap,
-#crop-select-wrap .wrap-inner,
-#crop-select-wrap .single-select {
-    cursor: pointer !important;
-}
-
 #crop-select-wrap { max-width: 600px; margin: 0 auto 16px auto; }
 #crop-select-wrap label span { font-size: 1rem !important; font-weight: 600 !important; color: #81c784 !important; }
 #crop-select-wrap select, #crop-select-wrap input { font-size: 1.05rem !important; color: #ffffff !important; background-color: #1b241e !important; border: 1.5px solid #2e4032 !important; border-radius: 8px !important; }
 
-.three-col-row { display: flex !important; flex-direction: row !important; gap: 16px !important; width: 100% !important; }
-.three-col-row > div { flex: 1 1 0 !important; min-width: 0 !important; }
+.three-col-row { display: flex !important; flex-direction: row !important; gap: 16px !important; width: 100% !important; align-items: stretch !important; }
+.three-col-row > div { flex: 1 1 0 !important; min-width: 0 !important; display: flex !important; flex-direction: column !important; }
 
-.result-card { background: #1b241e; border: 1.5px solid #2e4032; border-radius: 12px; padding: 20px; min-height: 320px; max-height: 420px; overflow-y: auto !important; }
+.result-card { background: #1b241e; border: 1.5px solid #2e4032; border-radius: 12px; padding: 18px; height: 100% !important; min-height: 440px; box-sizing: border-box !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; }
+.card-content { overflow-y: auto !important; flex-grow: 1 !important; padding-right: 4px; }
 .urdu-block { direction: rtl !important; text-align: right !important; font-family: 'Noto Nastaliq Urdu', serif !important; line-height: 2.3 !important; color: #e4ebe5; }
 .en-block { direction: ltr !important; text-align: left !important; font-family: 'Libre Baskerville', Georgia, serif !important; line-height: 1.8 !important; color: #e4ebe5; }
 
@@ -423,7 +368,7 @@ html, body {
     align-items: center;
     border-bottom: 1px solid #2e4032;
     padding-bottom: 8px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
 }
 
 .card-header-row h3 {
@@ -433,7 +378,7 @@ html, body {
     padding: 0 !important;
 }
 
-#crop-image-box { border: 2px dashed #388e3c !important; border-radius: 12px !important; background: #161e17 !important; min-height: 380px !important; }
+#crop-image-box { border: 2px dashed #388e3c !important; border-radius: 12px !important; background: #161e17 !important; height: 100% !important; min-height: 440px !important; }
 
 .action-row { display: flex !important; gap: 14px !important; margin-top: 20px !important; }
 .action-row button, .action-row a { flex: 1 1 0 !important; height: 50px !important; font-size: 1.05rem !important; font-weight: 600 !important; border-radius: 8px !important; cursor: pointer !important; }
@@ -449,8 +394,6 @@ html, body {
     100% { transform: rotate(450deg); box-shadow: 0 6px 12px 0 #81c784 inset; }
 }
 '''
-
-HEAD_JS = '<script src="https://unpkg.com/wavesurfer.js@7"></script>'
 
 def urdu_block(inner_html):
     return f'<div class="result-card urdu-block">{inner_html}</div>'
@@ -493,31 +436,41 @@ def format_initial_state():
     <div class="card-header-row">
         <h3>Diagnosis Result</h3>
     </div>
-    <div>Upload a crop photo in Step 2 and click <b>Submit</b> to analyze disease.</div>
+    <div class="card-content">Upload a crop photo in Step 2 and click <b>Submit</b> to analyze disease.</div>
     ''')
     ur = urdu_block('''
     <div class="card-header-row">
         <h3>تشخیص کا نتیجہ</h3>
     </div>
-    <div>مرحلہ 2 میں تصویر اپلوڈ کریں اور بیماری کی تشخیص کے لیے <b>تجزیہ کریں</b> پر کلک کریں۔</div>
+    <div class="card-content">مرحلہ 2 میں تصویر اپلوڈ کریں اور بیماری کی تشخیص کے لیے <b>تجزیہ کریں</b> پر کلک کریں۔</div>
     ''')
     return en, ur
 
-def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
+def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur, en_audio="", ur_audio=""):
     en_html = english_block(f'''
-    <div class="card-header-row">
-        <h3 style="color: #e57373 !important;">Mismatch Detected</h3>
+    <div>
+        <div class="card-header-row">
+            <h3 style="color: #e57373 !important;">Mismatch Detected</h3>
+        </div>
+        <div class="card-content">
+            <p><b>Crop:</b> <b>{crop_name}</b></p>
+            <p>Photo does not match <b>{crop_name}</b>. It appears to show <b>{likely_en or "a different crop"}</b>.</p>
+        </div>
     </div>
-    <p><b>Crop:</b> <b>{crop_name}</b></p>
-    <p>Photo does not match <b>{crop_name}</b>. It appears to show <b>{likely_en or "a different crop"}</b>.</p>
+    {en_audio}
     ''')
     
     ur_html = urdu_block(f'''
-    <div class="card-header-row">
-        <h3 style="color: #e57373 !important;">غیر متعلقہ تصویر</h3>
+    <div>
+        <div class="card-header-row">
+            <h3 style="color: #e57373 !important;">غیر متعلقہ تصویر</h3>
+        </div>
+        <div class="card-content">
+            <p><b>فصل:</b> <b>{crop_name_ur}</b></p>
+            <p>یہ تصویر <b>{crop_name_ur}</b> کی معلوم نہیں ہوتی۔ یہ <b>{likely_ur or likely_en or "کسی اور فصل"}</b> کی معلوم ہوتی ہے۔</p>
+        </div>
     </div>
-    <p><b>فصل:</b> <b>{crop_name_ur}</b></p>
-    <p>یہ تصویر <b>{crop_name_ur}</b> کی معلوم نہیں ہوتی۔ یہ <b>{likely_ur or likely_en or "کسی اور فصل"}</b> کی معلوم ہوتی ہے۔</p>
+    {ur_audio}
     ''')
     
     en_text = f"Mismatch detected. Selected crop is {crop_name}. However, the uploaded photo does not match {crop_name}. It appears to show {likely_en or 'a different crop'}."
@@ -525,23 +478,33 @@ def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
     
     return en_html, ur_html, en_text, ur_text
 
-def format_healthy(crop_name, crop_name_ur):
+def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
     en_html = english_block(f'''
-    <div class="card-header-row">
-        <h3>Healthy Crop</h3>
+    <div>
+        <div class="card-header-row">
+            <h3>Healthy Crop</h3>
+        </div>
+        <div class="card-content">
+            <p><b>Crop:</b> <b>{crop_name}</b></p>
+            <p><b style="color: #66bb6a;">Disease: None (Healthy)</b></p>
+            <p>The uploaded photo shows no visible signs of disease or infection.</p>
+        </div>
     </div>
-    <p><b>Crop:</b> <b>{crop_name}</b></p>
-    <p><b style="color: #66bb6a;">Disease: None (Healthy)</b></p>
-    <p>The uploaded photo shows no visible signs of disease or infection.</p>
+    {en_audio}
     ''')
     
     ur_html = urdu_block(f'''
-    <div class="card-header-row">
-        <h3>صحت مند فصل</h3>
+    <div>
+        <div class="card-header-row">
+            <h3>صحت مند فصل</h3>
+        </div>
+        <div class="card-content">
+            <p><b>فصل:</b> <b>{crop_name_ur}</b></p>
+            <p><b style="color: #66bb6a;">بیماری: کوئی نہیں (صحت مند)</b></p>
+            <p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>
+        </div>
     </div>
-    <p><b>فصل:</b> <b>{crop_name_ur}</b></p>
-    <p><b style="color: #66bb6a;">بیماری: کوئی نہیں (صحت مند)</b></p>
-    <p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>
+    {ur_audio}
     ''')
     
     en_text = f"Healthy Crop. Crop: {crop_name}. The uploaded photo shows no visible signs of disease or infection."
@@ -549,7 +512,7 @@ def format_healthy(crop_name, crop_name_ur):
     
     return en_html, ur_html, en_text, ur_text
 
-def format_disease(result, crop_name, crop_name_ur):
+def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
     disease_en = result.get('disease_name_en', 'Unknown')
     disease_ur = result.get('disease_name_ur', 'نامعلوم')
     symptoms_en = result.get('symptoms_en', '')
@@ -558,23 +521,33 @@ def format_disease(result, crop_name, crop_name_ur):
     diagnosis_ur = result.get('diagnosis_ur', '')
 
     en_html = english_block(f'''
-    <div class="card-header-row">
-        <h3>Diagnostic Output</h3>
+    <div>
+        <div class="card-header-row">
+            <h3>Diagnostic Output</h3>
+        </div>
+        <div class="card-content">
+            <p style="margin-bottom: 6px;"><b>Crop:</b> <b>{crop_name}</b></p>
+            <p style="margin-bottom: 12px;"><b>Disease:</b> <b style="color: #ffb74d;">{disease_en}</b></p>
+            <p style="margin-bottom: 10px;"><b>Symptoms:</b> {symptoms_en}</p>
+            <p style="margin-bottom: 0;"><b>Diagnosis:</b> {diagnosis_en}</p>
+        </div>
     </div>
-    <p style="margin-bottom: 6px;"><b>Crop:</b> <b>{crop_name}</b></p>
-    <p style="margin-bottom: 12px;"><b>Disease:</b> <b style="color: #ffb74d;">{disease_en}</b></p>
-    <p style="margin-bottom: 10px;"><b>Symptoms:</b> {symptoms_en}</p>
-    <p style="margin-bottom: 0;"><b>Diagnosis:</b> {diagnosis_en}</p>
+    {en_audio}
     ''')
     
     ur_html = urdu_block(f'''
-    <div class="card-header-row">
-        <h3>تشخیصی آؤٹ پٹ</h3>
+    <div>
+        <div class="card-header-row">
+            <h3>تشخیصی آؤٹ پٹ</h3>
+        </div>
+        <div class="card-content">
+            <p style="margin-bottom: 6px;"><b>فصل:</b> <b>{crop_name_ur}</b></p>
+            <p style="margin-bottom: 12px;"><b>بیماری:</b> <b style="color: #ffb74d;">{disease_ur}</b></p>
+            <p style="margin-bottom: 10px;"><b>علامات:</b> {symptoms_ur}</p>
+            <p style="margin-bottom: 0;"><b>تشخیص:</b> {diagnosis_ur}</p>
+        </div>
     </div>
-    <p style="margin-bottom: 6px;"><b>فصل:</b> <b>{crop_name_ur}</b></p>
-    <p style="margin-bottom: 12px;"><b>بیماری:</b> <b style="color: #ffb74d;">{disease_ur}</b></p>
-    <p style="margin-bottom: 10px;"><b>علامات:</b> {symptoms_ur}</p>
-    <p style="margin-bottom: 0;"><b>تشخیص:</b> {diagnosis_ur}</p>
+    {ur_audio}
     ''')
 
     en_text = f"Crop: {crop_name}. Disease: {disease_en}. Symptoms: {symptoms_en}. Real-life Diagnosis: {diagnosis_en}"
@@ -659,27 +632,38 @@ def process_diagnosis(pil_image, crop_choice):
         crop_ur = CROP_NAME_UR.get(crop_choice, crop_choice)
 
         if not res.get('image_matches_selected_crop', True):
-            en_html, ur_html, en_text, ur_text = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'))
+            _, _, en_text, ur_text = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'))
+            en_audio_file = create_tts_audio(en_text, lang='en')
+            ur_audio_file = create_tts_audio(ur_text, lang='ur')
+            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
+            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
+            en_html, ur_html, _, _ = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'), en_wave_html, ur_wave_html)
+
         elif not res.get('has_disease', False):
-            en_html, ur_html, en_text, ur_text = format_healthy(crop_choice, crop_ur)
+            _, _, en_text, ur_text = format_healthy(crop_choice, crop_ur)
+            en_audio_file = create_tts_audio(en_text, lang='en')
+            ur_audio_file = create_tts_audio(ur_text, lang='ur')
+            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
+            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
+            en_html, ur_html, _, _ = format_healthy(crop_choice, crop_ur, en_wave_html, ur_wave_html)
+
         else:
-            en_html, ur_html, en_text, ur_text = format_disease(res, crop_choice, crop_ur)
+            _, _, en_text, ur_text = format_disease(res, crop_choice, crop_ur)
+            en_audio_file = create_tts_audio(en_text, lang='en')
+            ur_audio_file = create_tts_audio(ur_text, lang='ur')
+            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
+            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
+            en_html, ur_html, _, _ = format_disease(res, crop_choice, crop_ur, en_wave_html, ur_wave_html)
 
         pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
-
-        en_audio_file = create_tts_audio(en_text, lang='en')
-        ur_audio_file = create_tts_audio(ur_text, lang='ur')
-
-        en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Wavesurfer.js Audio Summary (EN)", is_rtl=False)
-        ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "Wavesurfer.js صوتی خلاصہ", is_rtl=True)
 
         yield (
             en_html,
             ur_html,
             res,
             gr.update(value=pdf_path, interactive=True),
-            gr.update(value=en_wave_html, visible=True),
-            gr.update(value=ur_wave_html, visible=True)
+            gr.update(value="", visible=False),
+            gr.update(value="", visible=False)
         )
 
     except Exception as e:
@@ -706,7 +690,7 @@ init_en, init_ur = format_initial_state()
 # ---------------------------------------------------------------------------
 # Gradio Interface
 # ---------------------------------------------------------------------------
-with gr.Blocks(css=CUSTOM_CSS, head=HEAD_JS, title="Crop Health Diagnoser") as demo:
+with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     state_result = gr.State()
 
     gr.Markdown(
