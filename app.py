@@ -572,46 +572,247 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
 # ---------------------------------------------------------------------------
 # PDF Report Generation
 # ---------------------------------------------------------------------------
+def format_urdu_pdf_text(text: str) -> str:
+    """Reshapes and reorders Urdu text for correct RTL rendering in PDF."""
+    if not text:
+        return ""
+    reshaped = arabic_reshaper.reshape(text)
+    return get_display(reshaped)
+
+
+class ProfessionalPDFReport(FPDF):
+
+    def header(self):
+        # Outer & Inner Page Line Boundaries (Page Borders)
+        self.set_draw_color(46, 64, 50)  # Forest Green Border (#2e4032)
+        self.set_line_width(0.8)
+        self.rect(8, 8, 194, 281)
+        self.set_line_width(0.2)
+        self.rect(9.5, 9.5, 191, 278)
+
+    def footer(self):
+        self.set_y(-18)
+        self.set_font('Helvetica', 'I', 8)
+        self.set_text_color(120, 120, 120)
+        self.cell(
+            0,
+            10,
+            f'Page {self.page_no()}  |  AI Crop Health Diagnostic System Report',
+            align='C',
+        )
+
+
 def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
-    pdf = FPDF(format='A4')
+    pdf = ProfessionalPDFReport(format='A4')
+    pdf.set_margins(14, 14, 14)
+    pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
 
+    # Load English & Urdu Fonts
     en_font = 'Helvetica'
-    has_bold = False
-
     if os.path.isfile(BASKERVILLE_REGULAR_PATH):
         try:
             pdf.add_font('Baskerville', '', BASKERVILLE_REGULAR_PATH)
+            pdf.add_font(
+                'Baskerville',
+                'B',
+                BASKERVILLE_BOLD_PATH
+                if os.path.isfile(BASKERVILLE_BOLD_PATH)
+                else BASKERVILLE_REGULAR_PATH,
+            )
             en_font = 'Baskerville'
-            if os.path.isfile(BASKERVILLE_BOLD_PATH):
-                pdf.add_font('Baskerville', 'B', BASKERVILLE_BOLD_PATH)
-                has_bold = True
         except Exception:
             en_font = 'Helvetica'
 
-    pdf.set_font(en_font, 'B' if has_bold or en_font == 'Helvetica' else '', 18)
-    pdf.cell(0, 10, 'Crop Health Diagnostic Report', ln=True, align='C')
-    
-    temp_img_path = None
+    has_urdu_font = False
+    if os.path.isfile(URDU_FONT_PATH):
+        try:
+            pdf.add_font('UrduFont', '', URDU_FONT_PATH)
+            has_urdu_font = True
+        except Exception as e:
+            print(f'Urdu Font Load Error: {e}')
+
+    # Metadata & Timestamp
+    gen_time = datetime.now(PKT).strftime('%B %d, %Y - %I:%M %p PKT')
+    disease_en = result.get(
+        'disease_name_en',
+        'Healthy' if not result.get('has_disease') else 'Unknown',
+    )
+    disease_ur = result.get(
+        'disease_name_ur',
+        'صحت مند' if not result.get('has_disease') else 'نامعلوم',
+    )
+
+    # 1. Header Banner
+    pdf.set_fill_color(27, 36, 30)  # Dark background #1b241e
+    pdf.rect(12, 12, 186, 22, 'F')
+
+    pdf.set_xy(12, 15)
+    pdf.set_text_color(129, 199, 132)  # #81c784 Accent
+    pdf.set_font(en_font, 'B', 15)
+    pdf.cell(186, 7, 'CROP HEALTH DIAGNOSTIC REPORT', ln=True, align='C')
+
+    pdf.set_font(en_font, '', 8.5)
+    pdf.set_text_color(180, 200, 185)
+    pdf.cell(186, 5, f'Generated On: {gen_time}', ln=True, align='C')
+    pdf.ln(8)
+
+    # 2. Image & Key Details Card Layout
+    start_y = pdf.get_y()
+
+    # Image Box with Border Frame
     if pil_image:
-        temp_img_path = os.path.join(REPORTS_DIR, f'temp_{uuid.uuid4().hex}.jpg')
+        temp_img_path = os.path.join(
+            REPORTS_DIR, f'temp_{uuid.uuid4().hex}.jpg'
+        )
         pil_image.save(temp_img_path)
-        pdf.image(temp_img_path, x=70, w=70)
-        pdf.ln(6)
 
-    disease_en = result.get('disease_name_en', 'Healthy' if not result.get('has_disease') else 'Unknown')
-    pdf.set_font(en_font, '', 10)
-    pdf.multi_cell(0, 5, f'Crop: {crop_name}\nDisease: {disease_en}\nSymptoms: {result.get("symptoms_en", "None")}\nDiagnosis: {result.get("diagnosis_en", "None")}')
+        img_x, img_y, img_w, img_h = 14, start_y, 58, 58
 
-    out_path = os.path.join(REPORTS_DIR, f"report_{uuid.uuid4().hex[:6]}.pdf")
-    pdf.output(out_path)
+        # Draw framing background and border boundary
+        pdf.set_fill_color(240, 244, 241)
+        pdf.set_draw_color(46, 64, 50)
+        pdf.set_line_width(0.4)
+        pdf.rect(img_x - 1, img_y - 1, img_w + 2, img_h + 2, 'DF')
 
-    if temp_img_path and os.path.exists(temp_img_path):
+        pdf.image(temp_img_path, x=img_x, y=img_y, w=img_w, h=img_h)
+
         try:
             os.remove(temp_img_path)
         except Exception:
             pass
 
+        text_x = 78
+    else:
+        text_x = 14
+
+    # Key Details Table Column
+    pdf.set_xy(text_x, start_y)
+    pdf.set_text_color(46, 77, 52)
+    pdf.set_font(en_font, 'B', 11)
+    pdf.cell(0, 6, 'SUMMARY METADATA', ln=True)
+    pdf.set_draw_color(46, 77, 52)
+    pdf.set_line_width(0.3)
+    pdf.line(text_x, pdf.get_y(), 196, pdf.get_y())
+    pdf.ln(3)
+
+    pdf.set_text_color(30, 30, 30)
+
+    # Crop Name Row
+    pdf.set_x(text_x)
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(28, 6, 'Crop Name:', ln=False)
+    pdf.set_font(en_font, '', 9.5)
+    pdf.cell(0, 6, f'{crop_name} ({crop_name_ur})', ln=True)
+
+    # Disease Name Row
+    pdf.set_x(text_x)
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(28, 6, 'Disease:', ln=False)
+    pdf.set_font(en_font, '', 9.5)
+    if result.get('has_disease'):
+        pdf.set_text_color(180, 50, 50)
+    else:
+        pdf.set_text_color(46, 125, 50)
+    pdf.cell(0, 6, f'{disease_en} / {disease_ur}', ln=True)
+
+    # Status Row
+    pdf.set_text_color(30, 30, 30)
+    pdf.set_x(text_x)
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(28, 6, 'Status:', ln=False)
+    pdf.set_font(en_font, '', 9.5)
+    status_str = (
+        'Infected / متاثرہ'
+        if result.get('has_disease')
+        else (
+            'Mismatch / غیر متعلقہ'
+            if not result.get('image_matches_selected_crop')
+            else 'Healthy / صحت مند'
+        )
+    )
+    pdf.cell(0, 6, status_str, ln=True)
+
+    # Reset Y position below image section
+    pdf.set_xy(14, max(pdf.get_y(), start_y + 63))
+
+    # Divider
+    pdf.set_draw_color(210, 220, 212)
+    pdf.set_line_width(0.2)
+    pdf.line(14, pdf.get_y(), 196, pdf.get_y())
+    pdf.ln(5)
+
+    # 3. English Diagnostic Section
+    pdf.set_text_color(30, 80, 40)
+    pdf.set_font(en_font, 'B', 11)
+    pdf.cell(0, 6, 'ENGLISH DIAGNOSTIC DETAILS', ln=True)
+    pdf.set_draw_color(30, 80, 40)
+    pdf.set_line_width(0.3)
+    pdf.line(14, pdf.get_y(), 85, pdf.get_y())
+    pdf.ln(4)
+
+    pdf.set_text_color(40, 40, 40)
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(0, 5, 'Symptoms:', ln=True)
+    pdf.set_font(en_font, '', 9)
+    pdf.multi_cell(182, 5, result.get('symptoms_en', 'N/A'))
+    pdf.ln(3)
+
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(0, 5, 'Diagnosis & Management:', ln=True)
+    pdf.set_font(en_font, '', 9)
+    pdf.multi_cell(182, 5, result.get('diagnosis_en', 'N/A'))
+    pdf.ln(5)
+
+    # Divider
+    pdf.set_draw_color(210, 220, 212)
+    pdf.set_line_width(0.2)
+    pdf.line(14, pdf.get_y(), 196, pdf.get_y())
+    pdf.ln(5)
+
+    # 4. Urdu Diagnostic Section (Formatted Right-to-Left)
+    if has_urdu_font:
+        pdf.set_text_color(30, 80, 40)
+        pdf.set_font('UrduFont', '', 13)
+        pdf.cell(
+            0,
+            7,
+            format_urdu_pdf_text('اردو تشخیصی تفصیلا ت'),
+            ln=True,
+            align='R',
+        )
+        pdf.set_draw_color(30, 80, 40)
+        pdf.set_line_width(0.3)
+        pdf.line(125, pdf.get_y(), 196, pdf.get_y())
+        pdf.ln(4)
+
+        pdf.set_text_color(40, 40, 40)
+        pdf.set_font('UrduFont', '', 10.5)
+
+        # Urdu Symptoms
+        pdf.cell(0, 6, format_urdu_pdf_text('علامات:'), ln=True, align='R')
+        symptoms_ur_reshaped = format_urdu_pdf_text(
+            result.get('symptoms_ur', 'N/A')
+        )
+        pdf.multi_cell(182, 7, symptoms_ur_reshaped, align='R')
+        pdf.ln(3)
+
+        # Urdu Diagnosis
+        pdf.cell(
+            0, 6, format_urdu_pdf_text('تشخیص اور علاج:'), ln=True, align='R'
+        )
+        diagnosis_ur_reshaped = format_urdu_pdf_text(
+            result.get('diagnosis_ur', 'N/A')
+        )
+        pdf.multi_cell(182, 7, diagnosis_ur_reshaped, align='R')
+
+    # 5. Clean Dynamic PDF Filename (<Crop>_<Disease>_Report.pdf)
+    clean_crop = re.sub(r'[^a-zA-Z0-9]', '_', crop_name).strip('_')
+    clean_disease = re.sub(r'[^a-zA-Z0-9]', '_', disease_en).strip('_')
+    pdf_filename = f'{clean_crop}_{clean_disease}_Report.pdf'
+    out_path = os.path.join(REPORTS_DIR, pdf_filename)
+
+    pdf.output(out_path)
     return out_path
 
 # ---------------------------------------------------------------------------
