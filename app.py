@@ -53,7 +53,7 @@ LOG_PATH = '/tmp/crop_disease_reports/diagnosis_log.jsonl'
 
 PKT = timezone(timedelta(hours=5))
 
-# Dedicated Pair A Neural Voice Configuration
+# Pair A Neural Voice Configuration (Studio-Grade Clarity)
 VOICE_EN = "en-US-AvaNeural"
 VOICE_UR = "ur-PK-UzmaNeural"
 
@@ -84,7 +84,7 @@ def pregenerate_loading_audio():
 pregenerate_loading_audio()
 
 def get_loading_audio_html():
-    """Converts the loading announcement MP3 into an invisible, auto-looping HTML5 audio element."""
+    """Converts loading announcement MP3 into an invisible, auto-looping HTML5 audio element."""
     if os.path.exists(LOADING_AUDIO_PATH):
         try:
             with open(LOADING_AUDIO_PATH, "rb") as f:
@@ -147,15 +147,21 @@ _loaded_reference_texts = {path: load_reference_text(path) for path in _unique_r
 reference_texts = {name: _loaded_reference_texts.get(path, "") for name, path in PDF_CROPS.items()}
 
 # ---------------------------------------------------------------------------
-# Prompt & Diagnosis Logic
+# Updated System Prompt & Diagnosis Logic
 # ---------------------------------------------------------------------------
-SYSTEM_PROMPT_TEMPLATE = '''You are an assistant that examines a photo submitted as a <<CROP_NAME>> crop photo.
+SYSTEM_PROMPT_TEMPLATE = '''You are an expert plant pathologist examining a photo submitted as a <<CROP_NAME>> crop photo.
 
-STEP 1 — Crop identity check:
-Judge whether the photo plausibly shows a <<CROP_NAME>> plant. Only flag a mismatch if reasonably confident.
+STEP 1 — Crop Identity Check:
+Determine whether the photo plausibly shows a <<CROP_NAME>> plant. Only flag a mismatch if reasonably confident.
 
-STEP 2 — Disease diagnosis (ONLY if Step 1 found no mismatch):
-Determine whether the photo shows visible signs of disease using ONLY the reference document below.
+STEP 2 — Field Diagnostic & Analysis (ONLY if Step 1 found no mismatch):
+Examine the image carefully for visible disease symptoms using strictly verified facts from the reference document below.
+
+OUTPUT INSTRUCTIONS FOR DIAGNOSIS:
+1. Crop Name: State the standard crop name formatted naturally for English and native Urdu script.
+2. Disease Name: Identify the exact plant disease in English and Urdu.
+3. Symptoms: Provide a clear, valuable, and detailed description of observable field symptoms.
+4. Diagnosis: Provide a real-life diagnostic analysis and practical field solution (replaces general management) explaining the root cause, prognosis, and actionable remedy.
 
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
@@ -403,7 +409,7 @@ def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
     <div class="card-header-row">
         <h3 style="color: #e57373 !important;">Mismatch Detected</h3>
     </div>
-    <p><b>Crop:</b> {crop_name}</p>
+    <p><b>Crop:</b> <b>{crop_name}</b></p>
     <p>Photo does not match <b>{crop_name}</b>. It appears to show <b>{likely_en or "a different crop"}</b>.</p>
     ''')
     
@@ -411,7 +417,7 @@ def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur):
     <div class="card-header-row">
         <h3 style="color: #e57373 !important;">غیر متعلقہ تصویر</h3>
     </div>
-    <p><b>فصل:</b> {crop_name_ur}</p>
+    <p><b>فصل:</b> <b>{crop_name_ur}</b></p>
     <p>یہ تصویر <b>{crop_name_ur}</b> کی معلوم نہیں ہوتی۔ یہ <b>{likely_ur or likely_en or "کسی اور فصل"}</b> کی معلوم ہوتی ہے۔</p>
     ''')
     
@@ -425,7 +431,8 @@ def format_healthy(crop_name, crop_name_ur):
     <div class="card-header-row">
         <h3>Healthy Crop</h3>
     </div>
-    <p><b>Crop:</b> {crop_name}</p>
+    <p><b>Crop:</b> <b>{crop_name}</b></p>
+    <p><b style="color: #66bb6a;">Disease: None (Healthy)</b></p>
     <p>The uploaded photo shows no visible signs of disease or infection.</p>
     ''')
     
@@ -433,7 +440,8 @@ def format_healthy(crop_name, crop_name_ur):
     <div class="card-header-row">
         <h3>صحت مند فصل</h3>
     </div>
-    <p><b>فصل:</b> {crop_name_ur}</p>
+    <p><b>فصل:</b> <b>{crop_name_ur}</b></p>
+    <p><b style="color: #66bb6a;">بیماری: کوئی نہیں (صحت مند)</b></p>
     <p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>
     ''')
     
@@ -452,24 +460,26 @@ def format_disease(result, crop_name, crop_name_ur):
 
     en_html = english_block(f'''
     <div class="card-header-row">
-        <h3>{disease_en}</h3>
+        <h3>Diagnostic Output</h3>
     </div>
-    <p><b>Crop:</b> {crop_name}</p>
-    <p><b>Symptoms:</b> {symptoms_en}</p>
-    <p><b>Management:</b> {diagnosis_en}</p>
+    <p style="margin-bottom: 6px;"><b>Crop:</b> <b>{crop_name}</b></p>
+    <p style="margin-bottom: 12px;"><b>Disease:</b> <b style="color: #ffb74d;">{disease_en}</b></p>
+    <p style="margin-bottom: 10px;"><b>Symptoms:</b> {symptoms_en}</p>
+    <p style="margin-bottom: 0;"><b>Diagnosis:</b> {diagnosis_en}</p>
     ''')
     
     ur_html = urdu_block(f'''
     <div class="card-header-row">
-        <h3>{disease_ur}</h3>
+        <h3>تشخیصی آؤٹ پٹ</h3>
     </div>
-    <p><b>فصل:</b> {crop_name_ur}</p>
-    <p><b>علامات:</b> {symptoms_ur}</p>
-    <p><b>تجویز کردہ علاج:</b> {diagnosis_ur}</p>
+    <p style="margin-bottom: 6px;"><b>فصل:</b> <b>{crop_name_ur}</b></p>
+    <p style="margin-bottom: 12px;"><b>بیماری:</b> <b style="color: #ffb74d;">{disease_ur}</b></p>
+    <p style="margin-bottom: 10px;"><b>علامات:</b> {symptoms_ur}</p>
+    <p style="margin-bottom: 0;"><b>تشخیص:</b> {diagnosis_ur}</p>
     ''')
 
-    en_text = f"Disease detected: {disease_en} on {crop_name}. Symptoms: {symptoms_en}. Recommended Management: {diagnosis_en}"
-    ur_text = f"بیماری کی تشخیص: {disease_ur}، فصل: {crop_name_ur}۔ علامات: {symptoms_ur}۔ تجویز کردہ علاج: {diagnosis_ur}"
+    en_text = f"Crop: {crop_name}. Disease: {disease_en}. Symptoms: {symptoms_en}. Real-life Diagnosis: {diagnosis_en}"
+    ur_text = f"فصل: {crop_name_ur}۔ بیماری: {disease_ur}۔ علامات: {symptoms_ur}۔ تشخیص: {diagnosis_ur}"
 
     return en_html, ur_html, en_text, ur_text
 
@@ -517,7 +527,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     disease_en = result.get('disease_name_en', 'Healthy' if not result.get('has_disease') else 'Unknown')
     pdf.set_font(en_font, '', 10)
-    pdf.multi_cell(0, 5, f'Crop: {crop_name} | Disease: {disease_en}\nSymptoms: {result.get("symptoms_en", "None")}\nManagement: {result.get("diagnosis_en", "None")}')
+    pdf.multi_cell(0, 5, f'Crop: {crop_name}\nDisease: {disease_en}\nSymptoms: {result.get("symptoms_en", "None")}\nDiagnosis: {result.get("diagnosis_en", "None")}')
 
     out_path = os.path.join(REPORTS_DIR, f"report_{uuid.uuid4().hex[:6]}.pdf")
     pdf.output(out_path)
@@ -547,7 +557,7 @@ def process_diagnosis(pil_image, crop_choice):
         )
         return
 
-    # Loading yield: plays looping background audio without displaying audio players
+    # Loading state yield (background looping audio plays quietly)
     yield (
         get_loader_html_en(),
         get_loader_html_ur(),
@@ -574,7 +584,6 @@ def process_diagnosis(pil_image, crop_choice):
         en_audio_file = create_tts_audio(en_text, lang='en')
         ur_audio_file = create_tts_audio(ur_text, lang='ur')
 
-        # Output yield: replaces loading HTML (stopping background audio) and displays full diagnosis outputs
         yield (
             en_html,
             ur_html,
