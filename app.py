@@ -22,28 +22,20 @@ from pydantic import BaseModel
 # Config
 # ---------------------------------------------------------------------------
 PDF_CROPS = {
-    'Bajra': 'reference_docs/bajra_diseases_field_guide.pdf',
-    'Barley': 'reference_docs/Barley-Disease-plantvillage.pdf',
-    'Chili': 'reference_docs/chili_diseases_field_guide.pdf',
-    'Coriander': 'reference_docs/Criander-disease-PlantVillage.pdf',
-    'Cotton': 'reference_docs/15-17-Diseases-of-Cotton.pdf',
-    'Gram': 'reference_docs/Gram-Disease-PLantVillage.pdf',
-    'Groundnut': 'reference_docs/groundnut_disease_diagnostic_guide.pdf',
-    'Jowar': 'reference_docs/jowar_crop_diseases_guide.pdf',
-    'Maize': 'reference_docs/10-11-Diseases-of-Maize.pdf',
-    'Mustard': 'reference_docs/Mustard-Diseases-PlantVillage.pdf',
-    'Oilseed': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
-    'Onion': 'reference_docs/Onion-Disease-Plantvillage.pdf',
-    'Potato': 'reference_docs/Potato-Disease-plantvillage.pdf',
-    'Rice': 'reference_docs/2-6-Diseases-of-Rice.pdf',
-    'Safflower': 'reference_docs/24-28-Diseases-of-safflower.pdf',
-    'Sesamum': 'reference_docs/22-12--Diseases-of-Sesamum.pdf',
-    'Sugarcane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
-    'Sunflower': 'reference_docs/Diseases_of_Sunflower_Guide.pdf',
-    'Tobacco': 'reference_docs/Tobacco-disease-PlantVillage.pdf',
-    'Tomato': 'reference_docs/Tomato-Disease-PlantVillage.pdf',
-    'Turmeric': 'reference_docs/turmeric_diseases_field_guide.pdf',
     'Wheat': 'reference_docs/7-9-Diseases-of-Wheat.pdf',
+    'Rice': 'reference_docs/2-6-Diseases-of-Rice.pdf',
+    'Cotton': 'reference_docs/15-17-Diseases-of-Cotton.pdf',
+    'Maize': 'reference_docs/10-11-Diseases-of-Maize.pdf',
+    'Sugarcane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
+    'Soybean': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    'Groundnut': 'reference_docs/groundnut_disease_diagnostic_guide.pdf',
+    'Sesamum': 'reference_docs/22-12--Diseases-of-Sesamum.pdf',
+    'Safflower': 'reference_docs/24-28-Diseases-of-safflower.pdf',
+    'Sunflower': 'reference_docs/Diseases_of_Sunflower_Guide.pdf',
+    'Bajra': 'reference_docs/bajra_diseases_field_guide.pdf',
+    'Chili': 'reference_docs/chili_diseases_field_guide.pdf',
+    'Jowar': 'reference_docs/jowar_crop_diseases_guide.pdf',
+    'Turmeric': 'reference_docs/turmeric_diseases_field_guide.pdf',
 }
 
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
@@ -123,10 +115,10 @@ def build_wavesurfer_player_html(audio_file_path, player_id, label_text, is_rtl=
     align_style = "flex-direction: row-reverse;" if is_rtl else "flex-direction: row;"
     
     html = f'''
-    <div style="background: #203850; border: 1px solid #2c4a68; border-radius: 0px; padding: 10px 12px; margin-top: 12px; {direction_style}">
+    <div style="background: #141c16; border: 1px solid #2e4032; border-radius: 8px; padding: 10px 12px; margin-top: 12px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.3); {direction_style}">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <span style="font-size: 0.8rem; color: #E4E1D0; font-weight: 600;">{label_text}</span>
-            <span id="time-{player_id}" style="font-size: 0.75rem; color: #E4E1D0; font-family: monospace; white-space: nowrap; background: #152434; padding: 2px 6px; border: 1px solid #2c4a68;">00:00 / 00:00</span>
+            <span style="font-size: 0.8rem; color: #81c784; font-weight: 600;">{label_text}</span>
+            <span id="time-{player_id}" style="font-size: 0.75rem; color: #a0b0a3; font-family: monospace; white-space: nowrap; background: #0c100d; padding: 2px 6px; border-radius: 4px; border: 1px solid #223025;">00:00 / 00:00</span>
         </div>
         
         <audio id="audio-{player_id}" src="data:audio/mp3;base64,{b64_data}" preload="metadata" style="display:none;"
@@ -169,19 +161,19 @@ def build_wavesurfer_player_html(audio_file_path, player_id, label_text, is_rtl=
         ></audio>
         
         <div style="display: flex; align-items: center; gap: 10px; {align_style}">
-            <button type="button" onclick="(function(){{ var a=document.getElementById('audio-{player_id}'); if(!a)return; if(a.paused){{ document.querySelectorAll('audio').forEach(function(el){{ if(el!==a&&!el.paused)el.pause(); }}); a.play(); }}else{{ a.pause(); }} }})()" id="btn-play-{player_id}" style="background: #E4E1D0; color: #203850; border: none; width: 34px; height: 34px; border-radius: 0px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;" title="Play / Pause">
-                <svg id="icon-play-{player_id}" width="14" height="14" viewBox="0 0 24 24" fill="#203850" style="display:block;"><path d="M8 5v14l11-7z"/></svg>
-                <svg id="icon-pause-{player_id}" width="14" height="14" viewBox="0 0 24 24" fill="#203850" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            <button type="button" onclick="(function(){{ var a=document.getElementById('audio-{player_id}'); if(!a)return; if(a.paused){{ document.querySelectorAll('audio').forEach(function(el){{ if(el!==a&&!el.paused)el.pause(); }}); a.play(); }}else{{ a.pause(); }} }})()" id="btn-play-{player_id}" style="background: #2e7d32; color: #ffffff; border: none; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;" title="Play / Pause">
+                <svg id="icon-play-{player_id}" width="14" height="14" viewBox="0 0 24 24" fill="#ffffff" style="display:block;"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="icon-pause-{player_id}" width="14" height="14" viewBox="0 0 24 24" fill="#ffffff" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
             </button>
 
             <div style="flex-grow: 1; display: flex; align-items: center; cursor: pointer; padding: 4px 0;" onclick="(function(e){{ var a=document.getElementById('audio-{player_id}'); var track=e.currentTarget; if(!a||!track)return; var rect=track.getBoundingClientRect(); var pos=(e.clientX-rect.left)/rect.width; if(a.duration) a.currentTime=pos*a.duration; }})(event)">
-                <div style="width: 100%; height: 6px; background: #152434; border-radius: 0px; position: relative; overflow: hidden;">
-                    <div id="progress-{player_id}" style="width: 0%; height: 100%; background: #E4E1D0; border-radius: 0px;"></div>
+                <div style="width: 100%; height: 6px; background: #223025; border-radius: 3px; position: relative; overflow: hidden;">
+                    <div id="progress-{player_id}" style="width: 0%; height: 100%; background: linear-gradient(90deg, #388e3c, #81c784); border-radius: 3px;"></div>
                 </div>
             </div>
 
-            <button type="button" onclick="(function(){{ var a=document.getElementById('audio-{player_id}'); if(!a)return; a.pause(); a.currentTime=0; var pr=document.getElementById('progress-{player_id}'); if(pr)pr.style.width='0%'; }})()" style="background: #152434; color: #E4E1D0; border: 1px solid #2c4a68; width: 28px; height: 28px; border-radius: 0px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;" title="Stop">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="#E4E1D0"><path d="M6 6h12v12H6z"/></svg>
+            <button type="button" onclick="(function(){{ var a=document.getElementById('audio-{player_id}'); if(!a)return; a.pause(); a.currentTime=0; var pr=document.getElementById('progress-{player_id}'); if(pr)pr.style.width='0%'; }})()" style="background: #253327; color: #a0b0a3; border: 1px solid #384d3b; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0;" title="Stop">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="#a0b0a3"><path d="M6 6h12v12H6z"/></svg>
             </button>
         </div>
     </div>
@@ -264,7 +256,6 @@ OUTPUT INSTRUCTIONS FOR DIAGNOSIS:
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
 '''
-
 class DiagnosisSchema(BaseModel):
     image_matches_selected_crop: bool
     likely_actual_crop_en: str
@@ -340,31 +331,13 @@ def diagnose_crop_image(pil_image, crop_name):
     return result
 
 # ---------------------------------------------------------------------------
-# UI Helpers & Custom Formatting (Minimalist Dark Blue & Ivory Design System)
+# UI Helpers & Custom Formatting
 # ---------------------------------------------------------------------------
 CROP_NAME_UR = {
-    'Bajra': 'باجرہ',
-    'Barley': 'جؤ',
-    'Chili': 'مرچ',
-    'Coriander': 'دھنیا',
-    'Cotton': 'کپاس',
-    'Gram': 'چنا',
-    'Groundnut': 'مونگ پھلی',
-    'Jowar': 'جوار',
-    'Maize': 'مکئی',
-    'Mustard': 'سرسوں',
-    'Oilseed': 'روغنی بیج',
-    'Onion': 'پیاز',
-    'Potato': 'آلو',
-    'Rice': 'چاول',
-    'Safflower': 'کسم',
-    'Sesamum': 'تل',
-    'Sugarcane': 'گنا',
-    'Sunflower': 'سورج مکھی',
-    'Tobacco': 'تمباکو',
-    'Tomato': 'ٹماٹر',
-    'Turmeric': 'ہلدی',
-    'Wheat': 'گندم',
+    'Wheat': 'گندم', 'Rice': 'چاول', 'Cotton': 'کپاس', 'Maize': 'مکئی',
+    'Sugarcane': 'گنا', 'Soybean': 'سویابین', 'Groundnut': 'مونگ پھلی',
+    'Sesamum': 'تل', 'Safflower': 'کسم', 'Sunflower': 'سورج مکھی',
+    'Bajra': 'باجرہ', 'Chili': 'مرچ', 'Jowar': 'جوار', 'Turmeric': 'ہلدی',
 }
 
 CROP_CHOICES = [(f'{crop}  —  {CROP_NAME_UR[crop]}', crop) for crop in ALL_CROPS]
@@ -376,65 +349,62 @@ html, body {
     overflow-y: auto !important;
     height: auto !important;
     min-height: 100% !important;
-    background-color: #0d1721 !important;
+    background-color: #121814 !important;
 }
 
 *, html, body, .gradio-container, .gradio-container * {
     font-family: 'Libre Baskerville', 'Noto Nastaliq Urdu', Georgia, serif !important;
-    border-radius: 0px !important;
 }
 
 .gradio-container {
     max-width: 1280px !important;
     margin: 0 auto !important;
-    background-color: #0d1721 !important;
+    background-color: #121814 !important;
     padding-bottom: 40px !important;
 }
 
 #crop-select-wrap { max-width: 600px; margin: 0 auto 16px auto; }
-#crop-select-wrap label span { font-size: 1rem !important; font-weight: 600 !important; color: #E4E1D0 !important; }
-#crop-select-wrap select, #crop-select-wrap input { font-size: 1.05rem !important; color: #E4E1D0 !important; background-color: #203850 !important; border: 1.5px solid #2c4a68 !important; border-radius: 0px !important; }
+#crop-select-wrap label span { font-size: 1rem !important; font-weight: 600 !important; color: #81c784 !important; }
+#crop-select-wrap select, #crop-select-wrap input { font-size: 1.05rem !important; color: #ffffff !important; background-color: #1b241e !important; border: 1.5px solid #2e4032 !important; border-radius: 8px !important; }
 
 .three-col-row { display: flex !important; flex-direction: row !important; gap: 16px !important; width: 100% !important; align-items: stretch !important; }
 .three-col-row > div { flex: 1 1 0 !important; min-width: 0 !important; display: flex !important; flex-direction: column !important; }
 
-#pdf-download-row { margin-top: 20px !important; }
-
-.result-card { background: #203850; border: 1.5px solid #2c4a68; border-radius: 0px; padding: 18px; height: 100% !important; min-height: 440px; box-sizing: border-box !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; }
+.result-card { background: #1b241e; border: 1.5px solid #2e4032; border-radius: 12px; padding: 18px; height: 100% !important; min-height: 440px; box-sizing: border-box !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; }
 .card-content { overflow-y: auto !important; flex-grow: 1 !important; padding-right: 4px; }
-.urdu-block { direction: rtl !important; text-align: right !important; font-family: 'Noto Nastaliq Urdu', serif !important; line-height: 2.3 !important; color: #E4E1D0; }
-.en-block { direction: ltr !important; text-align: left !important; font-family: 'Libre Baskerville', Georgia, serif !important; line-height: 1.8 !important; color: #E4E1D0; }
+.urdu-block { direction: rtl !important; text-align: right !important; font-family: 'Noto Nastaliq Urdu', serif !important; line-height: 2.3 !important; color: #e4ebe5; }
+.en-block { direction: ltr !important; text-align: left !important; font-family: 'Libre Baskerville', Georgia, serif !important; line-height: 1.8 !important; color: #e4ebe5; }
 
 .card-header-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 1px solid #2c4a68;
+    border-bottom: 1px solid #2e4032;
     padding-bottom: 8px;
     margin-bottom: 12px;
 }
 
 .card-header-row h3 {
     margin: 0 !important;
-    color: #E4E1D0 !important;
+    color: #81c784 !important;
     border: none !important;
     padding: 0 !important;
 }
 
-#crop-image-box { border: 2px dashed #2c4a68 !important; border-radius: 0px !important; background: #152434 !important; height: 100% !important; min-height: 440px !important; }
+#crop-image-box { border: 2px dashed #388e3c !important; border-radius: 12px !important; background: #161e17 !important; height: 100% !important; min-height: 440px !important; }
 
 .action-row { display: flex !important; gap: 14px !important; margin-top: 20px !important; }
-.action-row button, .action-row a { flex: 1 1 0 !important; height: 50px !important; font-size: 1.05rem !important; font-weight: 600 !important; border-radius: 0px !important; cursor: pointer !important; }
-.btn-submit { background: #203850 !important; color: #E4E1D0 !important; border: 1px solid #E4E1D0 !important; }
-.btn-neutral { background: #152434 !important; color: #E4E1D0 !important; border: 1px solid #2c4a68 !important; }
+.action-row button, .action-row a { flex: 1 1 0 !important; height: 50px !important; font-size: 1.05rem !important; font-weight: 600 !important; border-radius: 8px !important; cursor: pointer !important; }
+.btn-submit { background: linear-gradient(135deg, #2e7d32, #1b5e20) !important; color: #ffffff !important; border: none !important; }
+.btn-neutral { background: #253327 !important; color: #e4ebe5 !important; border: 1px solid #384d3b !important; }
 
 .card-loader-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 200px; }
-.loader-wrapper { position: relative; display: flex; align-items: center; justify-content: center; width: 120px; height: 120px; border-radius: 0px; }
-.loader-circle { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 1 / 1; border-radius: 0px; animation: loader-combined 2.3s linear infinite; }
+.loader-wrapper { position: relative; display: flex; align-items: center; justify-content: center; width: 120px; height: 120px; border-radius: 50%; }
+.loader-circle { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 1 / 1; border-radius: 50%; animation: loader-combined 2.3s linear infinite; }
 @keyframes loader-combined {
-    0% { transform: rotate(90deg); box-shadow: 0 6px 12px 0 #E4E1D0 inset; }
-    50% { transform: rotate(270deg); box-shadow: 0 6px 12px 0 #203850 inset; }
-    100% { transform: rotate(450deg); box-shadow: 0 6px 12px 0 #E4E1D0 inset; }
+    0% { transform: rotate(90deg); box-shadow: 0 6px 12px 0 #81c784 inset; }
+    50% { transform: rotate(270deg); box-shadow: 0 6px 12px 0 #66bb6a inset; }
+    100% { transform: rotate(450deg); box-shadow: 0 6px 12px 0 #81c784 inset; }
 }
 '''
 
@@ -453,7 +423,7 @@ def get_loader_html_en():
     </div>
     <div class="card-loader-container">
       <div class="loader-wrapper">
-        <span style="color:#E4E1D0; font-size: 0.9rem;">Analyzing...</span>
+        <span style="color:#ffffff; font-size: 0.9rem;">Analyzing...</span>
         <div class="loader-circle"></div>
       </div>
     </div>
@@ -467,7 +437,7 @@ def get_loader_html_ur():
     </div>
     <div class="card-loader-container">
       <div class="loader-wrapper">
-        <span style="color:#E4E1D0; font-size: 0.95rem;">تجزیہ جاری ہے...</span>
+        <span style="color:#ffffff; font-size: 0.95rem;">تجزیہ جاری ہے...</span>
         <div class="loader-circle"></div>
       </div>
     </div>
@@ -529,7 +499,7 @@ def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
         </div>
         <div class="card-content">
             <p><b>Crop:</b> <b>{crop_name}</b></p>
-            <p><b style="color: #81c784;">Disease: None (Healthy)</b></p>
+            <p><b style="color: #66bb6a;">Disease: None (Healthy)</b></p>
             <p>The uploaded photo shows no visible signs of disease or infection.</p>
         </div>
     </div>
@@ -543,7 +513,7 @@ def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
         </div>
         <div class="card-content">
             <p><b>فصل:</b> <b>{crop_name_ur}</b></p>
-            <p><b style="color: #81c784;">بیماری: کوئی نہیں (صحت مند)</b></p>
+            <p><b style="color: #66bb6a;">بیماری: کوئی نہیں (صحت مند)</b></p>
             <p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>
         </div>
     </div>
@@ -602,6 +572,7 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
 # PDF Report Generation
 # ---------------------------------------------------------------------------
 def format_urdu_pdf_text(text: str) -> str:
+    """Reshapes and reorders Urdu text for correct RTL rendering in PDF."""
     if not text:
         return ""
     reshaped = arabic_reshaper.reshape(text)
@@ -611,7 +582,8 @@ def format_urdu_pdf_text(text: str) -> str:
 class ProfessionalPDFReport(FPDF):
 
     def header(self):
-        self.set_draw_color(32, 56, 80)
+        # Outer & Inner Page Line Boundaries (Page Borders)
+        self.set_draw_color(46, 64, 50)  # Forest Green Border (#2e4032)
         self.set_line_width(0.8)
         self.rect(8, 8, 194, 281)
         self.set_line_width(0.2)
@@ -635,6 +607,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
 
+    # Load English & Urdu Fonts
     en_font = 'Helvetica'
     if os.path.isfile(BASKERVILLE_REGULAR_PATH):
         try:
@@ -658,6 +631,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         except Exception as e:
             print(f'Urdu Font Load Error: {e}')
 
+    # Metadata & Timestamp
     gen_time = datetime.now(PKT).strftime('%B %d, %Y - %I:%M %p PKT')
     disease_en = result.get(
         'disease_name_en',
@@ -668,21 +642,24 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         'صحت مند' if not result.get('has_disease') else 'نامعلوم',
     )
 
-    pdf.set_fill_color(32, 56, 80)
+    # 1. Header Banner
+    pdf.set_fill_color(27, 36, 30)  # Dark background #1b241e
     pdf.rect(12, 12, 186, 22, 'F')
 
     pdf.set_xy(12, 15)
-    pdf.set_text_color(228, 225, 208)
+    pdf.set_text_color(129, 199, 132)  # #81c784 Accent
     pdf.set_font(en_font, 'B', 15)
     pdf.cell(186, 7, 'CROP HEALTH DIAGNOSTIC REPORT', ln=True, align='C')
 
     pdf.set_font(en_font, '', 8.5)
-    pdf.set_text_color(200, 200, 200)
+    pdf.set_text_color(180, 200, 185)
     pdf.cell(186, 5, f'Generated On: {gen_time}', ln=True, align='C')
     pdf.ln(8)
 
+    # 2. Image & Key Details Card Layout
     start_y = pdf.get_y()
 
+    # Image Box with Border Frame
     if pil_image:
         temp_img_path = os.path.join(
             REPORTS_DIR, f'temp_{uuid.uuid4().hex}.jpg'
@@ -691,8 +668,9 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
         img_x, img_y, img_w, img_h = 14, start_y, 58, 58
 
+        # Draw framing background and border boundary
         pdf.set_fill_color(240, 244, 241)
-        pdf.set_draw_color(32, 56, 80)
+        pdf.set_draw_color(46, 64, 50)
         pdf.set_line_width(0.4)
         pdf.rect(img_x - 1, img_y - 1, img_w + 2, img_h + 2, 'DF')
 
@@ -707,23 +685,26 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     else:
         text_x = 14
 
+    # Key Details Table Column
     pdf.set_xy(text_x, start_y)
-    pdf.set_text_color(32, 56, 80)
+    pdf.set_text_color(46, 77, 52)
     pdf.set_font(en_font, 'B', 11)
     pdf.cell(0, 6, 'SUMMARY METADATA', ln=True)
-    pdf.set_draw_color(32, 56, 80)
+    pdf.set_draw_color(46, 77, 52)
     pdf.set_line_width(0.3)
     pdf.line(text_x, pdf.get_y(), 196, pdf.get_y())
     pdf.ln(3)
 
     pdf.set_text_color(30, 30, 30)
 
+    # Crop Name Row
     pdf.set_x(text_x)
     pdf.set_font(en_font, 'B', 9.5)
     pdf.cell(28, 6, 'Crop Name:', ln=False)
     pdf.set_font(en_font, '', 9.5)
     pdf.cell(0, 6, f'{crop_name} ({crop_name_ur})', ln=True)
 
+    # Disease Name Row
     pdf.set_x(text_x)
     pdf.set_font(en_font, 'B', 9.5)
     pdf.cell(28, 6, 'Disease:', ln=False)
@@ -734,6 +715,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         pdf.set_text_color(46, 125, 50)
     pdf.cell(0, 6, f'{disease_en} / {disease_ur}', ln=True)
 
+    # Status Row
     pdf.set_text_color(30, 30, 30)
     pdf.set_x(text_x)
     pdf.set_font(en_font, 'B', 9.5)
@@ -750,170 +732,232 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     )
     pdf.cell(0, 6, status_str, ln=True)
 
+    # Reset Y position below image section
     pdf.set_xy(14, max(pdf.get_y(), start_y + 63))
 
+    # Divider
     pdf.set_draw_color(210, 220, 212)
     pdf.set_line_width(0.2)
     pdf.line(14, pdf.get_y(), 196, pdf.get_y())
     pdf.ln(5)
 
-    pdf.set_text_color(32, 56, 80)
+    # 3. English Diagnostic Section
+    pdf.set_text_color(30, 80, 40)
     pdf.set_font(en_font, 'B', 11)
     pdf.cell(0, 6, 'ENGLISH DIAGNOSTIC DETAILS', ln=True)
-    pdf.set_draw_color(32, 56, 80)
+    pdf.set_draw_color(30, 80, 40)
     pdf.set_line_width(0.3)
     pdf.line(14, pdf.get_y(), 85, pdf.get_y())
     pdf.ln(4)
 
-    symptoms_en = result.get('symptoms_en', 'N/A')
-    diagnosis_en = result.get('diagnosis_en', 'N/A')
-
-    pdf.set_text_color(30, 30, 30)
+    pdf.set_text_color(40, 40, 40)
     pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(0, 5, 'Observed Symptoms:', ln=True)
+    pdf.cell(0, 5, 'Symptoms:', ln=True)
     pdf.set_font(en_font, '', 9)
-    pdf.multi_cell(0, 5, symptoms_en)
+    pdf.multi_cell(182, 5, result.get('symptoms_en', 'N/A'))
     pdf.ln(3)
 
     pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(0, 5, 'Pathology Analysis & Treatment Plan:', ln=True)
+    pdf.cell(0, 5, 'Diagnosis & Management:', ln=True)
     pdf.set_font(en_font, '', 9)
-    pdf.multi_cell(0, 5, diagnosis_en)
-    pdf.ln(6)
+    pdf.multi_cell(182, 5, result.get('diagnosis_en', 'N/A'))
+    pdf.ln(5)
 
+    # Divider
+    pdf.set_draw_color(210, 220, 212)
+    pdf.set_line_width(0.2)
+    pdf.line(14, pdf.get_y(), 196, pdf.get_y())
+    pdf.ln(5)
+
+    # 4. Urdu Diagnostic Section (Formatted Right-to-Left)
     if has_urdu_font:
-        pdf.set_text_color(32, 56, 80)
-        pdf.set_font(en_font, 'B', 11)
-        pdf.cell(0, 6, 'URDU DIAGNOSTIC DETAILS (اردو)', ln=True)
-        pdf.set_draw_color(32, 56, 80)
+        pdf.set_text_color(30, 80, 40)
+        pdf.set_font('UrduFont', '', 13)
+        pdf.cell(
+            0,
+            7,
+            format_urdu_pdf_text('اردو تشخیصی تفصیلا ت'),
+            ln=True,
+            align='R',
+        )
+        pdf.set_draw_color(30, 80, 40)
         pdf.set_line_width(0.3)
-        pdf.line(14, pdf.get_y(), 85, pdf.get_y())
+        pdf.line(125, pdf.get_y(), 196, pdf.get_y())
         pdf.ln(4)
 
-        symptoms_ur = format_urdu_pdf_text(result.get('symptoms_ur', ''))
-        diagnosis_ur = format_urdu_pdf_text(result.get('diagnosis_ur', ''))
+        pdf.set_text_color(40, 40, 40)
+        pdf.set_font('UrduFont', '', 10.5)
 
-        pdf.set_text_color(30, 30, 30)
-        pdf.set_font('UrduFont', '', 11)
-        if symptoms_ur:
-            pdf.cell(0, 6, format_urdu_pdf_text('علامات:'), ln=True, align='R')
-            pdf.multi_cell(0, 6, symptoms_ur, align='R')
-            pdf.ln(2)
-        if diagnosis_ur:
-            pdf.cell(0, 6, format_urdu_pdf_text('تشخیص اور تجویز کردہ علاج:'), ln=True, align='R')
-            pdf.multi_cell(0, 6, diagnosis_ur, align='R')
+        # Urdu Symptoms
+        pdf.cell(0, 6, format_urdu_pdf_text('علامات:'), ln=True, align='R')
+        symptoms_ur_reshaped = format_urdu_pdf_text(
+            result.get('symptoms_ur', 'N/A')
+        )
+        pdf.multi_cell(182, 7, symptoms_ur_reshaped, align='R')
+        pdf.ln(3)
 
-    pdf_filename = f"Crop_Health_Report_{uuid.uuid4().hex[:8]}.pdf"
-    pdf_path = os.path.join(REPORTS_DIR, pdf_filename)
-    pdf.output(pdf_path)
-    return pdf_path
+        # Urdu Diagnosis
+        pdf.cell(
+            0, 6, format_urdu_pdf_text('تشخیص اور علاج:'), ln=True, align='R'
+        )
+        diagnosis_ur_reshaped = format_urdu_pdf_text(
+            result.get('diagnosis_ur', 'N/A')
+        )
+        pdf.multi_cell(182, 7, diagnosis_ur_reshaped, align='R')
+
+    # 5. Clean Dynamic PDF Filename (<Crop>_<Disease>_Report.pdf)
+    clean_crop = re.sub(r'[^a-zA-Z0-9]', '_', crop_name).strip('_')
+    clean_disease = re.sub(r'[^a-zA-Z0-9]', '_', disease_en).strip('_')
+    pdf_filename = f'{clean_crop}_{clean_disease}_Report.pdf'
+    out_path = os.path.join(REPORTS_DIR, pdf_filename)
+
+    pdf.output(out_path)
+    return out_path
 
 # ---------------------------------------------------------------------------
-# Main Analysis Pipeline
+# Core Handler
 # ---------------------------------------------------------------------------
-def process_analysis(image, crop_choice):
-    if image is None:
-        en = english_block('<div class="card-header-row"><h3>Warning</h3></div><div class="card-content">Please upload a crop image.</div>')
-        ur = urdu_block('<div class="card-header-row"><h3>تنبیہ</h3></div><div class="card-content">براہ کرم فصل کی تصویر اپلوڈ کریں۔</div>')
-        yield en, ur, None
+def process_diagnosis(pil_image, crop_choice):
+    if not crop_choice or pil_image is None:
+        msg_en = "Select a crop and upload a photo first."
+        msg_ur = "براہ کرم فصل اور تصویر کا انتخاب کریں۔"
+        yield (
+            english_block(f'<div>{msg_en}</div>'),
+            urdu_block(f'<div>{msg_ur}</div>'),
+            None,
+            gr.update(interactive=False),
+            gr.update(value="", visible=False),
+            gr.update(value="", visible=False)
+        )
         return
 
-    yield get_loader_html_en(), get_loader_html_ur(), None
-
-    crop_name_ur = CROP_NAME_UR.get(crop_choice, '')
-    result = diagnose_crop_image(image, crop_choice)
-    log_diagnosis(crop_choice, result)
-
-    if 'error' in result:
-        err_msg = result['error']
-        en = english_block(f'<div class="card-header-row"><h3>Error</h3></div><div class="card-content">{err_msg}</div>')
-        ur = urdu_block(f'<div class="card-header-row"><h3>خرابی</h3></div><div class="card-content">{err_msg}</div>')
-        yield en, ur, None
-        return
-
-    is_match = result.get('image_matches_selected_crop', True)
-    has_disease = result.get('has_disease', True)
-
-    if not is_match:
-        likely_en = result.get('likely_actual_crop_en', '')
-        likely_ur = result.get('likely_actual_crop_ur', '')
-        en_html, ur_html, en_text, ur_text = format_mismatch(crop_choice, crop_name_ur, likely_en, likely_ur)
-    elif not has_disease:
-        en_html, ur_html, en_text, ur_text = format_healthy(crop_choice, crop_name_ur)
-    else:
-        en_html, ur_html, en_text, ur_text = format_disease(result, crop_choice, crop_name_ur)
-
-    audio_en_path = create_tts_audio(en_text, lang='en')
-    audio_ur_path = create_tts_audio(ur_text, lang='ur')
-
-    player_en = build_wavesurfer_player_html(audio_en_path, f"en_{uuid.uuid4().hex[:6]}", "English Audio Summary", is_rtl=False)
-    player_ur = build_wavesurfer_player_html(audio_ur_path, f"ur_{uuid.uuid4().hex[:6]}", "Urdu Audio Summary (اردو)", is_rtl=True)
-
-    if not is_match:
-        en_final, ur_final, _, _ = format_mismatch(crop_choice, crop_name_ur, likely_en, likely_ur, player_en, player_ur)
-    elif not has_disease:
-        en_final, ur_final, _, _ = format_healthy(crop_choice, crop_name_ur, player_en, player_ur)
-    else:
-        en_final, ur_final, _, _ = format_disease(result, crop_choice, crop_name_ur, player_en, player_ur)
-
-    pdf_path = build_pdf_report(result, image, crop_choice, crop_name_ur)
-
-    yield en_final, ur_final, pdf_path
-
-# ---------------------------------------------------------------------------
-# Gradio Interface Setup
-# ---------------------------------------------------------------------------
-with gr.Blocks(title="AI Crop Health Diagnostic System") as demo:
-    gr.Markdown(
-        "<h1 style='text-align: center; color: #E4E1D0; margin-top: 10px; margin-bottom: 5px;'>AI Crop Health Diagnostic System</h1>"
-        "<p style='text-align: center; color: #E4E1D0; margin-bottom: 20px;'>Upload a crop photo to receive automated pathology diagnosis, voice summaries, and PDF report downloads.</p>"
+    yield (
+        get_loader_html_en(),
+        get_loader_html_ur(),
+        None,
+        gr.update(interactive=False),
+        gr.update(value="", visible=False),
+        gr.update(value="", visible=False)
     )
 
-    with gr.Column(elem_id="crop-select-wrap"):
-        crop_dropdown = gr.Dropdown(
-            choices=CROP_CHOICES,
-            value='Wheat',
-            label='Step 1: Select Crop / فصل منتخب کریں',
-            interactive=True
+    try:
+        res = diagnose_crop_image(pil_image, crop_choice)
+        log_diagnosis(crop_choice, res)
+        crop_ur = CROP_NAME_UR.get(crop_choice, crop_choice)
+
+        if not res.get('image_matches_selected_crop', True):
+            _, _, en_text, ur_text = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'))
+            en_audio_file = create_tts_audio(en_text, lang='en')
+            ur_audio_file = create_tts_audio(ur_text, lang='ur')
+            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
+            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
+            en_html, ur_html, _, _ = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'), en_wave_html, ur_wave_html)
+
+        elif not res.get('has_disease', False):
+            _, _, en_text, ur_text = format_healthy(crop_choice, crop_ur)
+            en_audio_file = create_tts_audio(en_text, lang='en')
+            ur_audio_file = create_tts_audio(ur_text, lang='ur')
+            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
+            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
+            en_html, ur_html, _, _ = format_healthy(crop_choice, crop_ur, en_wave_html, ur_wave_html)
+
+        else:
+            _, _, en_text, ur_text = format_disease(res, crop_choice, crop_ur)
+            en_audio_file = create_tts_audio(en_text, lang='en')
+            ur_audio_file = create_tts_audio(ur_text, lang='ur')
+            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
+            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
+            en_html, ur_html, _, _ = format_disease(res, crop_choice, crop_ur, en_wave_html, ur_wave_html)
+
+        pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
+
+        yield (
+            en_html,
+            ur_html,
+            res,
+            gr.update(value=pdf_path, interactive=True),
+            gr.update(value="", visible=False),
+            gr.update(value="", visible=False)
         )
 
-    with gr.Row(elem_classes=["three-col-row"]):
-        with gr.Column():
-            image_input = gr.Image(
-                type='pil',
-                label='Step 2: Upload Crop Image',
-                elem_id='crop-image-box'
-            )
-            with gr.Row(elem_classes=["action-row"]):
-                submit_btn = gr.Button('Analyze Disease / تشخیص کریں', elem_classes=['btn-submit'])
-                clear_btn = gr.Button('Clear / صاف کریں', elem_classes=['btn-neutral'])
+    except Exception as e:
+        yield (
+            english_block(f'<div>Error processing image: {str(e)}</div>'),
+            urdu_block('<div>تصویر کی پروسیسنگ میں خرابی پیش آئی۔</div>'),
+            None,
+            gr.update(interactive=False),
+            gr.update(value="", visible=False),
+            gr.update(value="", visible=False)
+        )
 
-        with gr.Column():
-            en_output = gr.HTML(value=format_initial_state()[0])
-
-        with gr.Column():
-            ur_output = gr.HTML(value=format_initial_state()[1])
-
-    # Replaced style={"margin-top": "20px"} with elem_id="pdf-download-row"
-    with gr.Row(elem_id="pdf-download-row"):
-        pdf_output = gr.File(label="Download Diagnostic PDF Report")
-
-    submit_btn.click(
-        fn=process_analysis,
-        inputs=[image_input, crop_dropdown],
-        outputs=[en_output, ur_output, pdf_output]
+def clear_all():
+    en, ur = format_initial_state()
+    return (
+        None, None, en, ur, None,
+        gr.update(value=None, interactive=False),
+        gr.update(value="", visible=False),
+        gr.update(value="", visible=False)
     )
 
-    def reset_interface():
-        init_en, init_ur = format_initial_state()
-        return None, 'Wheat', init_en, init_ur, None
+init_en, init_ur = format_initial_state()
+
+# ---------------------------------------------------------------------------
+# Gradio Interface
+# ---------------------------------------------------------------------------
+with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
+    state_result = gr.State()
+
+    gr.Markdown(
+        "<h1 style='text-align: center; color: #81c784; margin-bottom: 4px; font-size: 2.2rem;'>Crop Health Diagnoser</h1>"
+        "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
+    )
+
+    with gr.Row():
+        with gr.Column(scale=1): pass
+        with gr.Column(scale=2, elem_id="crop-select-wrap"):
+            crop_dropdown = gr.Dropdown(
+                choices=CROP_CHOICES,
+                value=None,
+                label="Step 1: Select Crop  |  مرحلہ ۱: فصل منتخب کریں",
+                interactive=True,
+            )
+        with gr.Column(scale=1): pass
+
+    with gr.Row(elem_classes=["three-col-row"]):
+        # English Output Column
+        with gr.Column(scale=1):
+            en_output = gr.HTML(value=init_en)
+            en_audio_container = gr.HTML(value="", visible=False)
+
+        # Image Upload Column
+        with gr.Column(scale=1):
+            crop_image = gr.Image(
+                type="pil",
+                label="Step 2: Upload Crop Photo  |  مرحلہ ۲: تصویر اپلوڈ کریں",
+                elem_id="crop-image-box",
+            )
+
+        # Urdu Output Column
+        with gr.Column(scale=1):
+            ur_output = gr.HTML(value=init_ur)
+            ur_audio_container = gr.HTML(value="", visible=False)
+
+    with gr.Row(elem_classes=["action-row"]):
+        submit_btn = gr.Button("Submit / تجزیہ کریں", elem_classes=["btn-submit"])
+        clear_btn = gr.Button("Clear / صاف کریں", elem_classes=["btn-neutral"])
+        pdf_download_btn = gr.DownloadButton("Download PDF", elem_classes=["btn-neutral"], interactive=False)
+
+    submit_btn.click(
+        fn=process_diagnosis,
+        inputs=[crop_image, crop_dropdown],
+        outputs=[en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
+    )
 
     clear_btn.click(
-        fn=reset_interface,
+        fn=clear_all,
         inputs=[],
-        outputs=[image_input, crop_dropdown, en_output, ur_output, pdf_output]
+        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
     )
 
 if __name__ == "__main__":
-    # Moved css parameter to launch() method for Gradio 6.0 compatibility
-    demo.launch(css=CUSTOM_CSS)
+    demo.queue(default_concurrency_limit=10).launch()
