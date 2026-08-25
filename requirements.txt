@@ -1,4 +1,4 @@
-streamlit
+gradio
 google-genai
 fpdf2
 arabic-reshaper
