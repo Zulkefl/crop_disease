@@ -115,18 +115,45 @@ def build_wavesurfer_player_html(audio_file_path, player_id, label_text, is_rtl=
     align_style = "justify-content: flex-end;" if is_rtl else "justify-content: flex-start;"
     
     html = f'''
-    <div style="background: #1b241e; border: 1.5px solid #2e4032; border-radius: 8px; padding: 14px; margin-top: 12px; {direction_style}">
-        <div style="font-size: 0.85rem; color: #81c784; margin-bottom: 10px; font-weight: 600;">{label_text}</div>
-        <div id="{player_id}" style="width: 100%; min-height: 48px;"></div>
+    <div style="background: linear-gradient(145deg, #1e2a22, #16201a); border: 1px solid #2e4032; border-radius: 12px; padding: 16px; margin-top: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.35); {direction_style}">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <span style="font-size: 0.85rem; color: #81c784; font-weight: 600; letter-spacing: 0.3px;">{label_text}</span>
+            <span id="time-{player_id}" style="font-size: 0.75rem; color: #a0b0a3; font-family: monospace; background: #121814; padding: 2px 8px; border-radius: 4px; border: 1px solid #253327;">00:00 / 00:00</span>
+        </div>
+        
+        <div id="{player_id}" style="width: 100%; min-height: 48px; cursor: pointer;"></div>
+        
         <div style="display: flex; gap: 10px; margin-top: 12px; align-items: center; {align_style}">
-            <button onclick="window.togglePlayWave('{player_id}')" id="btn-play-{player_id}" style="background: #2e7d32; color: #ffffff; border: none; padding: 7px 16px; border-radius: 4px; cursor: pointer; font-size: 0.85rem; font-weight: 600;">Play</button>
-            <button onclick="window.stopWave('{player_id}')" style="background: #253327; color: #e4ebe5; border: 1px solid #384d3b; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">Stop</button>
+            <button onclick="window.togglePlayWave('{player_id}')" id="btn-play-{player_id}" style="background: #2e7d32; color: #ffffff; border: none; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s ease, transform 0.1s ease; box-shadow: 0 2px 6px rgba(0,0,0,0.25);" title="Play / Pause">
+                <svg id="icon-play-{player_id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="icon-pause-{player_id}" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+            
+            <button onclick="window.stopWave('{player_id}')" style="background: #253327; color: #a0b0a3; border: 1px solid #384d3b; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s ease;" title="Stop">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z"/></svg>
+            </button>
         </div>
     </div>
     <script>
         (function() {{
             if (!window.wavesurferInstances) window.wavesurferInstances = {{}};
             
+            function fmtTime(sec) {{
+                if (isNaN(sec) || !isFinite(sec)) return '00:00';
+                const m = Math.floor(sec / 60);
+                const s = Math.floor(sec % 60);
+                return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
+            }}
+
+            function updateTimeDisplay(ws) {{
+                const timeEl = document.getElementById('time-{player_id}');
+                if (timeEl && ws) {{
+                    const cur = fmtTime(ws.getCurrentTime());
+                    const dur = fmtTime(ws.getDuration());
+                    timeEl.innerText = cur + ' / ' + dur;
+                }}
+            }}
+
             function initPlayer() {{
                 if (typeof WaveSurfer === 'undefined') {{
                     setTimeout(initPlayer, 100);
@@ -139,16 +166,40 @@ def build_wavesurfer_player_html(audio_file_path, player_id, label_text, is_rtl=
                     container: '#{player_id}',
                     waveColor: '#2e4032',
                     progressColor: '#81c784',
-                    cursorColor: '#ffffff',
-                    barWidth: 2,
+                    cursorColor: '#a7f3d0',
+                    cursorWidth: 2,
+                    barWidth: 3,
                     barGap: 3,
+                    barRadius: 3,
                     height: 48,
                     url: 'data:audio/mp3;base64,{b64_data}'
                 }});
+
+                ws.on('ready', function() {{ updateTimeDisplay(ws); }});
+                ws.on('audioprocess', function() {{ updateTimeDisplay(ws); }});
+                ws.on('seeking', function() {{ updateTimeDisplay(ws); }});
                 
+                ws.on('play', function() {{
+                    const p = document.getElementById('icon-play-{player_id}');
+                    const pa = document.getElementById('icon-pause-{player_id}');
+                    if (p) p.style.display = 'none';
+                    if (pa) pa.style.display = 'inline-block';
+                }});
+
+                ws.on('pause', function() {{
+                    const p = document.getElementById('icon-play-{player_id}');
+                    const pa = document.getElementById('icon-pause-{player_id}');
+                    if (p) p.style.display = 'inline-block';
+                    if (pa) pa.style.display = 'none';
+                }});
+
                 ws.on('finish', function() {{
-                    const btn = document.getElementById('btn-play-{player_id}');
-                    if (btn) btn.innerText = 'Play';
+                    const p = document.getElementById('icon-play-{player_id}');
+                    const pa = document.getElementById('icon-pause-{player_id}');
+                    if (p) p.style.display = 'inline-block';
+                    if (pa) pa.style.display = 'none';
+                    ws.setTime(0);
+                    updateTimeDisplay(ws);
                 }});
                 
                 window.wavesurferInstances['{player_id}'] = ws;
@@ -159,22 +210,15 @@ def build_wavesurfer_player_html(audio_file_path, player_id, label_text, is_rtl=
         if (!window.togglePlayWave) {{
             window.togglePlayWave = function(id) {{
                 const ws = window.wavesurferInstances[id];
-                const btn = document.getElementById('btn-play-' + id);
-                if (ws) {{
-                    ws.playPause();
-                    if (btn) {{
-                        btn.innerText = ws.isPlaying() ? 'Pause' : 'Play';
-                    }}
-                }}
+                if (ws) ws.playPause();
             }};
         }}
         if (!window.stopWave) {{
             window.stopWave = function(id) {{
                 const ws = window.wavesurferInstances[id];
-                const btn = document.getElementById('btn-play-' + id);
                 if (ws) {{
                     ws.stop();
-                    if (btn) btn.innerText = 'Play';
+                    ws.setTime(0);
                 }}
             }};
         }}
