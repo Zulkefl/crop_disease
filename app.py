@@ -769,41 +769,76 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.line(14, pdf.get_y(), 196, pdf.get_y())
     pdf.ln(5)
 
-    # 4. Urdu Diagnostic Section (Formatted Right-to-Left)
+    # 4. Urdu Diagnostic Section (Formatted Right-to-Left, card-styled to
+    #    visually match the English section above; same Noto Nastaliq Urdu
+    #    font throughout, just given clearer visual hierarchy in the PDF).
     if has_urdu_font:
+        section_start_y = pdf.get_y()
+
+        # Section title with a right-aligned accent rule (mirrors the
+        # left-aligned English section rule, since this block is RTL)
         pdf.set_text_color(30, 80, 40)
         pdf.set_font('UrduFont', '', 13)
         pdf.cell(
             0,
             7,
-            format_urdu_pdf_text('اردو تشخیصی تفصیلا ت'),
+            format_urdu_pdf_text('اردو تشخیصی تفصیلات'),
             ln=True,
             align='R',
         )
         pdf.set_draw_color(30, 80, 40)
         pdf.set_line_width(0.3)
         pdf.line(125, pdf.get_y(), 196, pdf.get_y())
-        pdf.ln(4)
+        pdf.ln(5)
+
+        # --- Symptoms card -------------------------------------------------
+        card_x, card_w = 14, 182
+        label_h = 8
+        card_top = pdf.get_y()
+
+        pdf.set_fill_color(240, 244, 241)  # light sage background
+        pdf.rect(card_x, card_top, card_w, label_h, 'F')
+        pdf.set_xy(card_x, card_top)
+        pdf.set_text_color(30, 80, 40)
+        pdf.set_font('UrduFont', '', 11)
+        pdf.cell(card_w - 4, label_h, format_urdu_pdf_text('علامات'), align='R')
+        pdf.ln(label_h + 2)
 
         pdf.set_text_color(40, 40, 40)
         pdf.set_font('UrduFont', '', 10.5)
-
-        # Urdu Symptoms
-        pdf.cell(0, 6, format_urdu_pdf_text('علامات:'), ln=True, align='R')
         symptoms_ur_reshaped = format_urdu_pdf_text(
             result.get('symptoms_ur', 'N/A')
         )
-        pdf.multi_cell(182, 7, symptoms_ur_reshaped, align='R')
-        pdf.ln(3)
+        pdf.multi_cell(card_w, 8, symptoms_ur_reshaped, align='R')
+        pdf.ln(4)
 
-        # Urdu Diagnosis
+        # --- Diagnosis & management card -----------------------------------
+        card_top2 = pdf.get_y()
+        pdf.set_fill_color(240, 244, 241)
+        pdf.rect(card_x, card_top2, card_w, label_h, 'F')
+        pdf.set_xy(card_x, card_top2)
+        pdf.set_text_color(30, 80, 40)
+        pdf.set_font('UrduFont', '', 11)
         pdf.cell(
-            0, 6, format_urdu_pdf_text('تشخیص اور علاج:'), ln=True, align='R'
+            card_w - 4, label_h,
+            format_urdu_pdf_text('تشخیص اور علاج'),
+            align='R',
         )
+        pdf.ln(label_h + 2)
+
+        pdf.set_text_color(40, 40, 40)
+        pdf.set_font('UrduFont', '', 10.5)
         diagnosis_ur_reshaped = format_urdu_pdf_text(
             result.get('diagnosis_ur', 'N/A')
         )
-        pdf.multi_cell(182, 7, diagnosis_ur_reshaped, align='R')
+        pdf.multi_cell(card_w, 8, diagnosis_ur_reshaped, align='R')
+
+        # Right-side vertical accent bar spanning the whole Urdu section,
+        # echoing the color-coded structure used on the English side
+        section_end_y = pdf.get_y()
+        pdf.set_draw_color(129, 199, 132)  # #81c784 accent
+        pdf.set_line_width(1.2)
+        pdf.line(196, section_start_y + 8, 196, section_end_y)
 
     # 5. Clean Dynamic PDF Filename (<Crop>_<Disease>_Report.pdf)
     clean_crop = re.sub(r'[^a-zA-Z0-9]', '_', crop_name).strip('_')
