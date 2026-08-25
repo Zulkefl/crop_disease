@@ -397,6 +397,8 @@ html, body {
 .three-col-row { display: flex !important; flex-direction: row !important; gap: 16px !important; width: 100% !important; align-items: stretch !important; }
 .three-col-row > div { flex: 1 1 0 !important; min-width: 0 !important; display: flex !important; flex-direction: column !important; }
 
+.pdf-download-row { margin-top: 20px !important; }
+
 .result-card { background: #1b241e; border: 1.5px solid #2e4032; border-radius: 12px; padding: 18px; height: 100% !important; min-height: 440px; box-sizing: border-box !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; }
 .card-content { overflow-y: auto !important; flex-grow: 1 !important; padding-right: 4px; }
 .urdu-block { direction: rtl !important; text-align: right !important; font-family: 'Noto Nastaliq Urdu', serif !important; line-height: 2.3 !important; color: #e4ebe5; }
@@ -596,7 +598,7 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
     return en_html, ur_html, en_text, ur_text
 
 # ---------------------------------------------------------------------------
-# PDF Report Generation (Completed & Fixed)
+# PDF Report Generation
 # ---------------------------------------------------------------------------
 def format_urdu_pdf_text(text: str) -> str:
     """Reshapes and reorders Urdu text for correct RTL rendering in PDF."""
@@ -879,7 +881,7 @@ def process_analysis(image, crop_choice):
 # ---------------------------------------------------------------------------
 # Gradio Interface Setup
 # ---------------------------------------------------------------------------
-with gr.Blocks(css=CUSTOM_CSS, title="AI Crop Health Diagnostic System") as demo:
+with gr.Blocks(title="AI Crop Health Diagnostic System") as demo:
     gr.Markdown(
         "<h1 style='text-align: center; color: #81c784; margin-top: 10px; margin-bottom: 5px;'>🌿 AI Crop Health Diagnostic System</h1>"
         "<p style='text-align: center; color: #a0b0a3; margin-bottom: 20px;'>Upload a crop photo to receive automated pathology diagnosis, voice summaries, and PDF report downloads.</p>"
@@ -910,7 +912,7 @@ with gr.Blocks(css=CUSTOM_CSS, title="AI Crop Health Diagnostic System") as demo
         with gr.Column():
             ur_output = gr.HTML(value=format_initial_state()[1])
 
-    with gr.Row(style={"margin-top": "20px"}):
+    with gr.Row(elem_classes=["pdf-download-row"]):
         pdf_output = gr.File(label="Download Diagnostic PDF Report")
 
     submit_btn.click(
@@ -930,4 +932,4 @@ with gr.Blocks(css=CUSTOM_CSS, title="AI Crop Health Diagnostic System") as demo
     )
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(css=CUSTOM_CSS)
