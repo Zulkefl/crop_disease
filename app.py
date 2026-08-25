@@ -47,6 +47,33 @@ PDF_CROPS = {
     'Wheat': 'reference_docs/7-9-Diseases-of-Wheat.pdf',
 }
 
+# Categorize Crops by Season
+CROP_SEASON = {
+    'Bajra': 'Kharif',
+    'Barley': 'Rabi',
+    'Chili': 'Kharif',
+    'Coriander': 'Rabi',
+    'Cotton': 'Kharif',
+    'Gram': 'Rabi',
+    'Groundnut': 'Kharif',
+    'Jowar': 'Kharif',
+    'Maize': 'Kharif',
+    'Mustard': 'Rabi',
+    'Oilseed': 'Kharif',
+    'Onion': 'Rabi',
+    'Potato': 'Rabi',
+    'Rice': 'Kharif',
+    'Safflower': 'Kharif',
+    'Sesamum': 'Kharif',
+    'Soybean': 'Kharif',
+    'Sugarcane': 'Kharif',
+    'Sunflower': 'Kharif',
+    'Tobacco': 'Rabi',
+    'Tomato': 'Rabi',
+    'Turmeric': 'Kharif',
+    'Wheat': 'Rabi',
+}
+
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
 MODEL = 'gemini-3.6-flash'
 
@@ -368,7 +395,23 @@ CROP_NAME_UR = {
     'Wheat': 'گندم',
 }
 
-CROP_CHOICES = [(f'{crop}  —  {CROP_NAME_UR[crop]}', crop) for crop in ALL_CROPS]
+OPT_ALL = "ALL  —  تمام فصلیں"
+OPT_RABI = "Rabi Crops  —  ربیع کی فصلیں"
+OPT_KHARIF = "Kharif Crops  —  خریف کی فصلیں"
+SEASON_CHOICES = [OPT_ALL, OPT_RABI, OPT_KHARIF]
+
+def build_crop_choices(selected_season=OPT_ALL):
+    if selected_season == OPT_RABI:
+        filtered = [c for c in ALL_CROPS if CROP_SEASON.get(c) == 'Rabi']
+    elif selected_season == OPT_KHARIF:
+        filtered = [c for c in ALL_CROPS if CROP_SEASON.get(c) == 'Kharif']
+    else:
+        filtered = ALL_CROPS
+
+    sorted_filtered = sorted(filtered)
+    return [(f'{crop}  —  {CROP_NAME_UR.get(crop, crop)}', crop) for crop in sorted_filtered]
+
+CROP_CHOICES = build_crop_choices(OPT_ALL)
 
 CUSTOM_CSS = '''
 @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
@@ -391,9 +434,13 @@ html, body {
     padding-bottom: 40px !important;
 }
 
-#crop-select-wrap { max-width: 600px; margin: 0 auto 16px auto; }
+#crop-select-wrap { max-width: 650px; margin: 0 auto 16px auto; }
 #crop-select-wrap label span { font-size: 1rem !important; font-weight: 600 !important; color: #81c784 !important; }
 #crop-select-wrap select, #crop-select-wrap input { font-size: 1.05rem !important; color: #ffffff !important; background-color: #1b241e !important; border: 1.5px solid #2e4032 !important; border-radius: 8px !important; }
+
+/* Filter radio aesthetics */
+#season-filter-box { margin-bottom: 12px; background: #1b241e; border: 1px solid #2e4032; border-radius: 8px; padding: 10px 14px; }
+#season-filter-box label span { color: #e4ebe5 !important; font-size: 0.95rem !important; }
 
 .three-col-row { display: flex !important; flex-direction: row !important; gap: 16px !important; width: 100% !important; align-items: stretch !important; }
 .three-col-row > div { flex: 1 1 0 !important; min-width: 0 !important; display: flex !important; flex-direction: column !important; }
@@ -918,10 +965,17 @@ def process_diagnosis(pil_image, crop_choice):
             gr.update(value="", visible=False)
         )
 
+def update_season_filter(selected_season):
+    new_choices = build_crop_choices(selected_season)
+    return gr.update(choices=new_choices, value=None)
+
 def clear_all():
     en, ur = format_initial_state()
+    default_choices = build_crop_choices(OPT_ALL)
     return (
-        None, None, en, ur, None,
+        OPT_ALL,
+        gr.update(choices=default_choices, value=None),
+        None, en, ur, None,
         gr.update(value=None, interactive=False),
         gr.update(value="", visible=False),
         gr.update(value="", visible=False)
@@ -943,6 +997,13 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     with gr.Row():
         with gr.Column(scale=1): pass
         with gr.Column(scale=2, elem_id="crop-select-wrap"):
+            season_radio = gr.Radio(
+                choices=SEASON_CHOICES,
+                value=OPT_ALL,
+                label="Crop Season Filter  |  فصل کے موسم کا فلٹر",
+                interactive=True,
+                elem_id="season-filter-box"
+            )
             crop_dropdown = gr.Dropdown(
                 choices=CROP_CHOICES,
                 value=None,
@@ -975,6 +1036,12 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         clear_btn = gr.Button("Clear / صاف کریں", elem_classes=["btn-neutral"])
         pdf_download_btn = gr.DownloadButton("Download PDF", elem_classes=["btn-neutral"], interactive=False)
 
+    season_radio.change(
+        fn=update_season_filter,
+        inputs=[season_radio],
+        outputs=[crop_dropdown]
+    )
+
     submit_btn.click(
         fn=process_diagnosis,
         inputs=[crop_image, crop_dropdown],
@@ -984,7 +1051,7 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     clear_btn.click(
         fn=clear_all,
         inputs=[],
-        outputs=[crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
+        outputs=[season_radio, crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
     )
 
 if __name__ == "__main__":
