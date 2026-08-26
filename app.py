@@ -244,7 +244,7 @@ def diagnose_crop(image, selected_crop):
     return html_markup, audio_file, pdf_file
 
 # Gradio Interface Construction
-with gr.Blocks(css=CUSTOM_CSS, theme=gr.themes.Dark()) as demo:
+with gr.Blocks(css=CUSTOM_CSS, theme=gr.themes.Base()) as demo:
     gr.HTML("<h1 style='text-align: center; color: #81c784; margin-top: 10px;'>Crop Pathology & Diagnostic Portal</h1>")
     
     with gr.Column(elem_id="crop-select-wrap"):
