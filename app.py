@@ -573,22 +573,13 @@ html, body {
     flex-direction: row !important; 
     gap: 16px !important; 
     width: 100% !important; 
-    align-items: stretch !important; 
-}
-.three-col-row > div { 
-    flex: 1 1 0 !important; 
-    min-width: 0 !important; 
-    display: flex !important; 
-    flex-direction: column !important; 
-    position: relative !important;
 }
 
 .result-card { 
     background: #18221b !important; 
     border: 1.5px solid #388e3c !important; 
-    border-radius: 0px; 
+    border-radius: 0px !important; 
     padding: 20px; 
-    height: 100% !important; 
     min-height: 440px; 
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
     display: flex !important; 
@@ -646,29 +637,18 @@ html, body {
     border: 2px dashed #4caf50 !important; 
     border-radius: 0px !important; 
     min-height: 440px !important; 
-    height: 100% !important;
-    display: flex !important;
-    flex-direction: column !important;
-    overflow: hidden !important;
-    padding: 0 !important;
 }
 
-#crop-image-box .image-container,
-#crop-image-box .upload-container,
-#crop-image-box [data-testid="image"] {
+#crop-image-box * {
     background: transparent !important;
-    min-height: 400px !important;
-    height: 100% !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    border: none !important;
 }
 
 #crop-image-box button,
 #crop-image-box span,
-#crop-image-box .drop-label {
+#crop-image-box p,
+#crop-image-box svg {
     color: #81c784 !important;
+    fill: #81c784 !important;
 }
 
 .action-row { display: flex !important; gap: 14px !important; margin-top: 20px !important; }
