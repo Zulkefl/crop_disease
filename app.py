@@ -81,9 +81,9 @@ CROP_SEASON = {
 }
 
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
-MODEL = 'gemini-2.5-flash'
+MODEL = 'gemini-3.6-flash'
 
-client = genai.Client(api_key=os.environ['GEMINI_API_KEY'])
+client = genai.Client(api_key=os.environ.get('GEMINI_API_KEY', ''))
 
 FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
 URDU_FONT_PATH = os.path.join(FONTS_DIR, 'NotoNastaliqUrdu-Regular.ttf')
@@ -378,7 +378,7 @@ def diagnose_crop_image(pil_image, crop_name):
     return result
 
 # ---------------------------------------------------------------------------
-# UI Helpers & High-Contrast Custom Formatting
+# UI Helpers & Custom Formatting for Step 1
 # ---------------------------------------------------------------------------
 CROP_NAME_UR = {
     'Bajra': 'باجرہ',
@@ -406,10 +406,11 @@ CROP_NAME_UR = {
     'Wheat': 'گندم',
 }
 
-OPT_ALL = "ALL  —  تمام فصلیں"
-OPT_RABI = "Rabi Crops  —  ربیع کی فصلیں"
-OPT_KHARIF = "Kharif Crops  —  خریف کی فصلیں"
-SEASON_CHOICES = [OPT_ALL, OPT_RABI, OPT_KHARIF]
+# Step 1 Filter Constants
+OPT_ALL = "ALL CROPS"
+OPT_KHARIF = "KHARIF CROPS"
+OPT_RABI = "RABI CROPS"
+SEASON_CHOICES = [OPT_ALL, OPT_KHARIF, OPT_RABI]
 
 def build_crop_choices(selected_season=OPT_ALL):
     if selected_season == OPT_RABI:
@@ -419,8 +420,7 @@ def build_crop_choices(selected_season=OPT_ALL):
     else:
         filtered = ALL_CROPS
 
-    sorted_filtered = sorted(filtered)
-    return [(f'{crop}  —  {CROP_NAME_UR.get(crop, crop)}', crop) for crop in sorted_filtered]
+    return sorted(filtered)
 
 CROP_CHOICES = build_crop_choices(OPT_ALL)
 
@@ -448,45 +448,137 @@ html, body {
     padding-bottom: 40px !important;
 }
 
-/* Crop selection wrap & dropdown overrides */
-#crop-select-wrap { 
-    max-width: 650px; 
-    margin: 0 auto 16px auto; 
-}
-
-#crop-select-wrap label span, #crop-image-box label span, #crop-image-box .upload-container span { 
-    font-size: 1.05rem !important; 
-    font-weight: 700 !important; 
-    color: #81c784 !important; 
-}
-
-/* Force dark background & bright white text on all select inputs and native popup menus */
-select, input, .gr-dropdown, .gr-input, select option {
+/* Step 1 & Step 2 Shared Title Formatting */
+.step1-title {
     font-size: 1.05rem !important;
-    color: #ffffff !important;
-    background-color: #1b261f !important;
-    border: 1.5px solid #388e3c !important;
-    border-radius: 8px !important;
+    font-weight: 700 !important;
+    color: #81c784 !important;
+    margin-bottom: 10px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
 }
 
-/* Radio Filter box styling */
-#season-filter-box { 
-    margin-bottom: 12px; 
-    background: #18221b !important; 
-    border: 1.5px solid #2e4032 !important; 
-    border-radius: 8px; 
-    padding: 12px 16px; 
+/* Step 1 Wrapper Container */
+#step1-container {
+    max-width: 850px;
+    margin: 0 auto 20px auto;
+    background: #18221b;
+    border: 1px solid #2e4032;
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 
-#season-filter-box label {
+/* Top Tier - Single-line Segmented Bar Tabs */
+#season-tabs {
+    background: #111712 !important;
+    border: 1px solid #28382b !important;
+    border-radius: 6px !important;
+    padding: 3px !important;
+    margin-bottom: 8px !important;
+}
+
+#season-tabs .aria-widget, #season-tabs .options, #season-tabs fieldset, #season-tabs div {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 4px !important;
+    border: none !important;
     background: transparent !important;
-    cursor: pointer;
+    padding: 0 !important;
+    margin: 0 !important;
 }
 
-#season-filter-box label span, #season-filter-box span { 
-    color: #ffffff !important; 
-    font-size: 0.98rem !important; 
+#season-tabs label {
+    flex: 1 1 0 !important;
+    text-align: center !important;
+    justify-content: center !important;
+    padding: 8px 12px !important;
+    border-radius: 4px !important;
+    background: transparent !important;
+    color: #a0b0a3 !important;
+    font-weight: 700 !important;
+    font-size: 0.85rem !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    border: none !important;
+    margin: 0 !important;
+}
+
+#season-tabs input[type="radio"] {
+    display: none !important;
+}
+
+#season-tabs label:has(input:checked), #season-tabs label.selected {
+    background: #2e7d32 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4) !important;
+}
+
+/* Bottom Tier - Horizontal Scrollable Pill Container */
+#crop-pills {
+    background: #111712 !important;
+    border: 1px solid #28382b !important;
+    border-radius: 6px !important;
+    padding: 8px 10px !important;
+}
+
+#crop-pills .options, #crop-pills fieldset, #crop-pills div {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 8px !important;
+    padding-bottom: 6px !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: #388e3c #1b261f !important;
+}
+
+/* Custom Horizontal Scrollbar Styling */
+#crop-pills .options::-webkit-scrollbar, #crop-pills div::-webkit-scrollbar {
+    height: 6px !important;
+}
+#crop-pills .options::-webkit-scrollbar-track, #crop-pills div::-webkit-scrollbar-track {
+    background: #1b261f !important;
+    border-radius: 3px !important;
+}
+#crop-pills .options::-webkit-scrollbar-thumb, #crop-pills div::-webkit-scrollbar-thumb {
+    background: #388e3c !important;
+    border-radius: 3px !important;
+}
+#crop-pills .options::-webkit-scrollbar-thumb:hover, #crop-pills div::-webkit-scrollbar-thumb:hover {
+    background: #81c784 !important;
+}
+
+#crop-pills label {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 6px 16px !important;
+    background: #1b261f !important;
+    border: 1px solid #2e4032 !important;
+    border-radius: 20px !important;
+    color: #e0e0e0 !important;
+    font-size: 0.88rem !important;
     font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+    margin: 0 !important;
+}
+
+#crop-pills input[type="radio"] {
+    display: none !important;
+}
+
+#crop-pills label:hover {
+    border-color: #388e3c !important;
+    color: #ffffff !important;
+    background: #233328 !important;
+}
+
+#crop-pills label:has(input:checked), #crop-pills label.selected {
+    background: #2e7d32 !important;
+    border-color: #81c784 !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 8px rgba(129, 199, 132, 0.4) !important;
 }
 
 /* Cards & Frames */
@@ -715,6 +807,7 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
     {en_audio}
     ''')
     
+    # Updated Urdu Output with Bold Header and Spacing Before/After Symptoms
     ur_html = urdu_block(f'''
     <div>
         <div class="card-header-row">
@@ -723,9 +816,9 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
         <div class="card-content">
             <p style="margin-bottom: 6px;"><b>فصل:</b> <b>{crop_name_ur}</b></p>
             <p style="margin-bottom: 12px;"><b>بیماری:</b> <b style="color: #ffb74d;">{disease_ur}</b></p>
-            <br />
-            <p style="margin-bottom: 12px;"><b>علامات:</b> {symptoms_ur}</p>
-            <br />
+            <br>
+            <p style="margin-top: 10px; margin-bottom: 14px;"><b>علامات:</b> {symptoms_ur}</p>
+            <br>
             <p style="margin-bottom: 0;"><b>تشخیص:</b> {diagnosis_ur}</p>
         </div>
     </div>
@@ -1088,23 +1181,29 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
     )
 
-    with gr.Row():
-        with gr.Column(scale=1): pass
-        with gr.Column(scale=2, elem_id="crop-select-wrap"):
-            season_radio = gr.Radio(
-                choices=SEASON_CHOICES,
-                value=OPT_ALL,
-                label="Crop Season Filter  |  فصل کے موسم کا فلٹر",
-                interactive=True,
-                elem_id="season-filter-box"
-            )
-            crop_dropdown = gr.Dropdown(
-                choices=CROP_CHOICES,
-                value=None,
-                label="Step 1: Select Crop  |  مرحلہ ۱: فصل منتخب کریں",
-                interactive=True,
-            )
-        with gr.Column(scale=1): pass
+    # ---------------------------------------------------------------------------
+    # Step 1: Crop Selection System
+    # ---------------------------------------------------------------------------
+    with gr.Column(elem_id="step1-container"):
+        gr.Markdown("<div class='step1-title'>Step 1: Select Crop Type & Variety</div>")
+        
+        # Top Tier - Seasonal Filter Tabs
+        season_radio = gr.Radio(
+            choices=SEASON_CHOICES,
+            value=OPT_ALL,
+            show_label=False,
+            interactive=True,
+            elem_id="season-tabs"
+        )
+        
+        # Bottom Tier - Dynamic Crop Selection Row
+        crop_selector = gr.Radio(
+            choices=CROP_CHOICES,
+            value=None,
+            show_label=False,
+            interactive=True,
+            elem_id="crop-pills"
+        )
 
     with gr.Row(elem_classes=["three-col-row"]):
         # English Output Column
@@ -1112,11 +1211,12 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
             en_output = gr.HTML(value=init_en)
             en_audio_container = gr.HTML(value="", visible=False)
 
-        # Image Upload Column
+        # Image Upload Column (Updated Step 2 Header with Step 1 Matching Font Style)
         with gr.Column(scale=1):
+            gr.Markdown("<div class='step1-title'>Step 2: Upload Crop Photo  |  مرحلہ ۲: تصویر اپلوڈ کریں</div>")
             crop_image = gr.Image(
                 type="pil",
-                label="Step 2: Upload Crop Photo  |  مرحلہ ۲: تصویر اپلوڈ کریں",
+                show_label=False,
                 elem_id="crop-image-box",
             )
 
@@ -1133,19 +1233,19 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     season_radio.change(
         fn=update_season_filter,
         inputs=[season_radio],
-        outputs=[crop_dropdown]
+        outputs=[crop_selector]
     )
 
     submit_btn.click(
         fn=process_diagnosis,
-        inputs=[crop_image, crop_dropdown],
+        inputs=[crop_image, crop_selector],
         outputs=[en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
     )
 
     clear_btn.click(
         fn=clear_all,
         inputs=[],
-        outputs=[season_radio, crop_dropdown, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
+        outputs=[season_radio, crop_selector, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
     )
 
 if __name__ == "__main__":
