@@ -25,7 +25,7 @@ logging.getLogger('pdfminer').setLevel(logging.ERROR)
 warnings.filterwarnings("ignore")
 
 # ---------------------------------------------------------------------------
-# Config
+# Config & References
 # ---------------------------------------------------------------------------
 PDF_CROPS = {
     'Bajra': 'reference_docs/bajra_diseases_field_guide.pdf',
@@ -295,6 +295,7 @@ OUTPUT INSTRUCTIONS FOR DIAGNOSIS:
 2. Disease Name: Identify the exact plant disease in English and its standard native agricultural Urdu name.
 3. Symptoms: Provide a clear, detailed description of observable field symptoms in English and natural Urdu.
 4. Diagnosis: Provide a real-life diagnostic analysis and practical field solution (root cause, prognosis, actionable remedy) in English and natural Urdu.
+5. Source Reference: State the reference PDF document path or name used to verify symptoms and remedies.
 
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
@@ -312,6 +313,7 @@ class DiagnosisSchema(BaseModel):
     symptoms_ur: str
     diagnosis_en: str
     diagnosis_ur: str
+    source_ref: str
 
 def build_system_prompt(crop_name, reference_text):
     return (SYSTEM_PROMPT_TEMPLATE
@@ -374,10 +376,12 @@ def diagnose_crop_image(pil_image, crop_name):
     result = parse_json_response(response.text)
     if 'error' not in result:
         result['detected_crop'] = crop_name
+        if not result.get('source_ref'):
+            result['source_ref'] = PDF_CROPS.get(crop_name, 'N/A')
     return result
 
 # ---------------------------------------------------------------------------
-# UI Helpers & Custom Formatting
+# UI Helpers & Formatting
 # ---------------------------------------------------------------------------
 CROP_NAME_UR = {
     'Bajra': 'باجرہ',
@@ -459,7 +463,7 @@ html, body {
     margin: 0 auto 20px auto;
     background: #18221b;
     border: 1px solid #2e4032;
-    border-radius: 10px;
+    border-radius: 0px;
     padding: 16px;
     box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
@@ -467,7 +471,7 @@ html, body {
 #season-tabs {
     background: #111712 !important;
     border: 1px solid #28382b !important;
-    border-radius: 6px !important;
+    border-radius: 0px !important;
     padding: 3px !important;
     margin-bottom: 8px !important;
 }
@@ -487,7 +491,7 @@ html, body {
     text-align: center !important;
     justify-content: center !important;
     padding: 8px 12px !important;
-    border-radius: 4px !important;
+    border-radius: 0px !important;
     background: transparent !important;
     color: #a0b0a3 !important;
     font-weight: 700 !important;
@@ -511,7 +515,7 @@ html, body {
 #crop-pills {
     background: #111712 !important;
     border: 1px solid #28382b !important;
-    border-radius: 6px !important;
+    border-radius: 0px !important;
     padding: 8px 10px !important;
 }
 
@@ -531,11 +535,11 @@ html, body {
 }
 #crop-pills .options::-webkit-scrollbar-track, #crop-pills div::-webkit-scrollbar-track {
     background: #1b261f !important;
-    border-radius: 3px !important;
+    border-radius: 0px !important;
 }
 #crop-pills .options::-webkit-scrollbar-thumb, #crop-pills div::-webkit-scrollbar-thumb {
     background: #388e3c !important;
-    border-radius: 3px !important;
+    border-radius: 0px !important;
 }
 
 #crop-pills label {
@@ -544,7 +548,7 @@ html, body {
     padding: 6px 16px !important;
     background: #1b261f !important;
     border: 1px solid #2e4032 !important;
-    border-radius: 20px !important;
+    border-radius: 0px !important;
     color: #e0e0e0 !important;
     font-size: 0.88rem !important;
     font-weight: 600 !important;
@@ -564,7 +568,6 @@ html, body {
     box-shadow: 0 0 8px rgba(129, 199, 132, 0.4) !important;
 }
 
-/* Three Column Layout Boundaries */
 .three-col-row { 
     display: flex !important; 
     flex-direction: row !important; 
@@ -580,11 +583,10 @@ html, body {
     position: relative !important;
 }
 
-/* Result Cards */
 .result-card { 
     background: #18221b !important; 
     border: 1.5px solid #388e3c !important; 
-    border-radius: 12px; 
+    border-radius: 0px; 
     padding: 20px; 
     height: 100% !important; 
     min-height: 440px; 
@@ -639,13 +641,10 @@ html, body {
     padding: 0 !important;
 }
 
-/* ---------------------------------------------------------------------------
-   Fixed Step 2 Upload Box Boundary Styling
---------------------------------------------------------------------------- */
 #crop-image-box { 
     background: #141c16 !important; 
     border: 2px dashed #4caf50 !important; 
-    border-radius: 12px !important; 
+    border-radius: 0px !important; 
     min-height: 440px !important; 
     height: 100% !important;
     display: flex !important;
@@ -672,9 +671,8 @@ html, body {
     color: #81c784 !important;
 }
 
-/* Action Buttons */
 .action-row { display: flex !important; gap: 14px !important; margin-top: 20px !important; }
-.action-row button, .action-row a { flex: 1 1 0 !important; height: 50px !important; font-size: 1.05rem !important; font-weight: 600 !important; border-radius: 8px !important; cursor: pointer !important; }
+.action-row button, .action-row a { flex: 1 1 0 !important; height: 50px !important; font-size: 1.05rem !important; font-weight: 600 !important; border-radius: 0px !important; cursor: pointer !important; }
 .btn-submit { background: linear-gradient(135deg, #2e7d32, #1b5e20) !important; color: #ffffff !important; border: none !important; }
 .btn-neutral { background: #253327 !important; color: #ffffff !important; border: 1px solid #384d3b !important; }
 
@@ -772,6 +770,7 @@ def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur, en_audio="", 
     return en_html, ur_html, en_text, ur_text
 
 def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
+    ref_doc = PDF_CROPS.get(crop_name, "N/A")
     en_html = english_block(f'''
     <div>
         <div class="card-header-row">
@@ -781,6 +780,7 @@ def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
             <p><b>Crop:</b> <b>{crop_name}</b></p>
             <p><b style="color: #66bb6a;">Disease: None (Healthy)</b></p>
             <p>The uploaded photo shows no visible signs of disease or infection.</p>
+            <p style="margin-top: 12px; font-size: 0.8rem; color: #81c784; border-top: 1px dashed #2e4032; padding-top: 6px;"><b>Source Reference:</b> {ref_doc}</p>
         </div>
     </div>
     {en_audio}
@@ -795,6 +795,7 @@ def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
             <p><b>فصل:</b> <b>{crop_name_ur}</b></p>
             <p><b style="color: #66bb6a;">بیماری: کوئی نہیں (صحت مند)</b></p>
             <p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>
+            <p style="margin-top: 12px; font-size: 0.8rem; color: #81c784; border-top: 1px dashed #2e4032; padding-top: 6px;"><b>حوالہ دستاویز:</b> {ref_doc}</p>
         </div>
     </div>
     {ur_audio}
@@ -812,6 +813,7 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
     symptoms_ur = result.get('symptoms_ur', '')
     diagnosis_en = result.get('diagnosis_en', '')
     diagnosis_ur = result.get('diagnosis_ur', '')
+    source_ref = result.get('source_ref', PDF_CROPS.get(crop_name, 'N/A'))
 
     en_html = english_block(f'''
     <div>
@@ -822,7 +824,8 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
             <p style="margin-bottom: 6px;"><b>Crop:</b> <b>{crop_name}</b></p>
             <p style="margin-bottom: 12px;"><b>Disease:</b> <b style="color: #ffb74d;">{disease_en}</b></p>
             <p style="margin-bottom: 10px;"><b>Symptoms:</b> {symptoms_en}</p>
-            <p style="margin-bottom: 0;"><b>Diagnosis:</b> {diagnosis_en}</p>
+            <p style="margin-bottom: 10px;"><b>Diagnosis:</b> {diagnosis_en}</p>
+            <p style="margin-top: 12px; font-size: 0.8rem; color: #81c784; border-top: 1px dashed #2e4032; padding-top: 6px;"><b>Source Reference:</b> {source_ref}</p>
         </div>
     </div>
     {en_audio}
@@ -839,7 +842,8 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
             <br>
             <p style="margin-top: 10px; margin-bottom: 14px;"><b>علامات:</b> {symptoms_ur}</p>
             <br>
-            <p style="margin-bottom: 0;"><b>تشخیص:</b> {diagnosis_ur}</p>
+            <p style="margin-bottom: 10px;"><b>تشخیص:</b> {diagnosis_ur}</p>
+            <p style="margin-top: 12px; font-size: 0.8rem; color: #81c784; border-top: 1px dashed #2e4032; padding-top: 6px;"><b>حوالہ دستاویز:</b> {source_ref}</p>
         </div>
     </div>
     {ur_audio}
@@ -916,6 +920,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         'disease_name_ur',
         'صحت مند' if not result.get('has_disease') else 'نامعلوم',
     )
+    source_ref = str(result.get('source_ref', PDF_CROPS.get(crop_name, 'N/A')))
 
     pdf.set_fill_color(27, 36, 30)
     pdf.rect(12, 12, 186, 22, 'F')
@@ -998,6 +1003,13 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         )
     )
     pdf.cell(0, 6, status_str, ln=True)
+
+    pdf.set_x(text_x)
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(28, 6, 'Source Doc:', ln=False)
+    pdf.set_font(en_font, '', 8.5)
+    pdf.set_text_color(100, 130, 110)
+    pdf.cell(0, 6, source_ref, ln=True)
 
     pdf.set_xy(14, max(pdf.get_y(), start_y + 63))
 
@@ -1168,7 +1180,7 @@ def clear_all():
 init_en, init_ur = format_initial_state()
 
 # ---------------------------------------------------------------------------
-# Gradio Interface
+# Gradio Interface Construction
 # ---------------------------------------------------------------------------
 with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     state_result = gr.State()
@@ -1202,7 +1214,6 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
             en_output = gr.HTML(value=init_en)
             en_audio_container = gr.HTML(value="", visible=False)
 
-        # Step 2 Upload Box (Explicit Container Target)
         with gr.Column(scale=1):
             gr.Markdown("<div class='step1-title'>Step 2: Upload Crop Photo  |  مرحلہ ۲: تصویر اپلوڈ کریں</div>")
             crop_image = gr.Image(
