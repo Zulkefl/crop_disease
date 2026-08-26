@@ -53,7 +53,6 @@ PDF_CROPS = {
     'Wheat': 'reference_docs/7-9-Diseases-of-Wheat.pdf',
 }
 
-# Categorize Crops by Season
 CROP_SEASON = {
     'Bajra': 'Kharif',
     'Barley': 'Rabi',
@@ -81,7 +80,7 @@ CROP_SEASON = {
 }
 
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
-MODEL = 'gemini-3.6-flash'
+MODEL = 'gemini-2.5-flash'
 
 client = genai.Client(api_key=os.environ.get('GEMINI_API_KEY', ''))
 
@@ -378,7 +377,7 @@ def diagnose_crop_image(pil_image, crop_name):
     return result
 
 # ---------------------------------------------------------------------------
-# UI Helpers & Custom Formatting for Step 1
+# UI Helpers & Custom Formatting
 # ---------------------------------------------------------------------------
 CROP_NAME_UR = {
     'Bajra': 'باجرہ',
@@ -406,7 +405,6 @@ CROP_NAME_UR = {
     'Wheat': 'گندم',
 }
 
-# Step 1 Filter Constants
 OPT_ALL = "ALL CROPS"
 OPT_KHARIF = "KHARIF CROPS"
 OPT_RABI = "RABI CROPS"
@@ -427,7 +425,6 @@ CROP_CHOICES = build_crop_choices(OPT_ALL)
 CUSTOM_CSS = '''
 @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
 
-/* Force consistent dark base background across all OS color schemes */
 html, body {
     overflow-y: auto !important;
     height: auto !important;
@@ -448,7 +445,6 @@ html, body {
     padding-bottom: 40px !important;
 }
 
-/* Step 1 & Step 2 Shared Title Formatting */
 .step1-title {
     font-size: 1.05rem !important;
     font-weight: 700 !important;
@@ -458,7 +454,6 @@ html, body {
     letter-spacing: 0.5px !important;
 }
 
-/* Step 1 Wrapper Container */
 #step1-container {
     max-width: 850px;
     margin: 0 auto 20px auto;
@@ -469,7 +464,6 @@ html, body {
     box-shadow: 0 4px 12px rgba(0,0,0,0.3);
 }
 
-/* Top Tier - Single-line Segmented Bar Tabs */
 #season-tabs {
     background: #111712 !important;
     border: 1px solid #28382b !important;
@@ -514,7 +508,6 @@ html, body {
     box-shadow: 0 2px 6px rgba(0,0,0,0.4) !important;
 }
 
-/* Bottom Tier - Horizontal Scrollable Pill Container */
 #crop-pills {
     background: #111712 !important;
     border: 1px solid #28382b !important;
@@ -533,7 +526,6 @@ html, body {
     scrollbar-color: #388e3c #1b261f !important;
 }
 
-/* Custom Horizontal Scrollbar Styling */
 #crop-pills .options::-webkit-scrollbar, #crop-pills div::-webkit-scrollbar {
     height: 6px !important;
 }
@@ -544,9 +536,6 @@ html, body {
 #crop-pills .options::-webkit-scrollbar-thumb, #crop-pills div::-webkit-scrollbar-thumb {
     background: #388e3c !important;
     border-radius: 3px !important;
-}
-#crop-pills .options::-webkit-scrollbar-thumb:hover, #crop-pills div::-webkit-scrollbar-thumb:hover {
-    background: #81c784 !important;
 }
 
 #crop-pills label {
@@ -568,12 +557,6 @@ html, body {
     display: none !important;
 }
 
-#crop-pills label:hover {
-    border-color: #388e3c !important;
-    color: #ffffff !important;
-    background: #233328 !important;
-}
-
 #crop-pills label:has(input:checked), #crop-pills label.selected {
     background: #2e7d32 !important;
     border-color: #81c784 !important;
@@ -581,10 +564,23 @@ html, body {
     box-shadow: 0 0 8px rgba(129, 199, 132, 0.4) !important;
 }
 
-/* Cards & Frames */
-.three-col-row { display: flex !important; flex-direction: row !important; gap: 16px !important; width: 100% !important; align-items: stretch !important; }
-.three-col-row > div { flex: 1 1 0 !important; min-width: 0 !important; display: flex !important; flex-direction: column !important; }
+/* Three Column Layout Boundaries */
+.three-col-row { 
+    display: flex !important; 
+    flex-direction: row !important; 
+    gap: 16px !important; 
+    width: 100% !important; 
+    align-items: stretch !important; 
+}
+.three-col-row > div { 
+    flex: 1 1 0 !important; 
+    min-width: 0 !important; 
+    display: flex !important; 
+    flex-direction: column !important; 
+    position: relative !important;
+}
 
+/* Result Cards */
 .result-card { 
     background: #18221b !important; 
     border: 1.5px solid #388e3c !important; 
@@ -643,12 +639,37 @@ html, body {
     padding: 0 !important;
 }
 
+/* ---------------------------------------------------------------------------
+   Fixed Step 2 Upload Box Boundary Styling
+--------------------------------------------------------------------------- */
 #crop-image-box { 
+    background: #141c16 !important; 
     border: 2px dashed #4caf50 !important; 
     border-radius: 12px !important; 
-    background: #141c16 !important; 
-    height: 100% !important; 
     min-height: 440px !important; 
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+}
+
+#crop-image-box .image-container,
+#crop-image-box .upload-container,
+#crop-image-box [data-testid="image"] {
+    background: transparent !important;
+    min-height: 400px !important;
+    height: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: none !important;
+}
+
+#crop-image-box button,
+#crop-image-box span,
+#crop-image-box .drop-label {
+    color: #81c784 !important;
 }
 
 /* Action Buttons */
@@ -807,7 +828,6 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
     {en_audio}
     ''')
     
-    # Updated Urdu Output with Bold Header and Spacing Before/After Symptoms
     ur_html = urdu_block(f'''
     <div>
         <div class="card-header-row">
@@ -834,18 +854,14 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
 # PDF Report Generation
 # ---------------------------------------------------------------------------
 def format_urdu_pdf_text(text: str) -> str:
-    """Reshapes and reorders Urdu text for correct RTL rendering in PDF."""
     if not text:
         return ""
     reshaped = arabic_reshaper.reshape(text)
     return get_display(reshaped)
 
-
 class ProfessionalPDFReport(FPDF):
-
     def header(self):
-        # Outer & Inner Page Line Boundaries (Page Borders)
-        self.set_draw_color(46, 64, 50)  # Forest Green Border (#2e4032)
+        self.set_draw_color(46, 64, 50)
         self.set_line_width(0.8)
         self.rect(8, 8, 194, 281)
         self.set_line_width(0.2)
@@ -862,14 +878,12 @@ class ProfessionalPDFReport(FPDF):
             align='C',
         )
 
-
 def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf = ProfessionalPDFReport(format='A4')
     pdf.set_margins(14, 14, 14)
     pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
 
-    # Load English & Urdu Fonts
     en_font = 'Helvetica'
     if os.path.isfile(BASKERVILLE_REGULAR_PATH):
         try:
@@ -893,7 +907,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         except Exception as e:
             print(f'Urdu Font Load Error: {e}')
 
-    # Metadata & Timestamp
     gen_time = datetime.now(PKT).strftime('%B %d, %Y - %I:%M %p PKT')
     disease_en = result.get(
         'disease_name_en',
@@ -904,12 +917,11 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         'صحت مند' if not result.get('has_disease') else 'نامعلوم',
     )
 
-    # 1. Header Banner
-    pdf.set_fill_color(27, 36, 30)  # Dark background #1b241e
+    pdf.set_fill_color(27, 36, 30)
     pdf.rect(12, 12, 186, 22, 'F')
 
     pdf.set_xy(12, 15)
-    pdf.set_text_color(129, 199, 132)  # #81c784 Accent
+    pdf.set_text_color(129, 199, 132)
     pdf.set_font(en_font, 'B', 15)
     pdf.cell(186, 7, 'CROP HEALTH DIAGNOSTIC REPORT', ln=True, align='C')
 
@@ -918,10 +930,8 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.cell(186, 5, f'Generated On: {gen_time}', ln=True, align='C')
     pdf.ln(8)
 
-    # 2. Image & Key Details Card Layout
     start_y = pdf.get_y()
 
-    # Image Box with Border Frame
     if pil_image:
         temp_img_path = os.path.join(
             REPORTS_DIR, f'temp_{uuid.uuid4().hex}.jpg'
@@ -930,7 +940,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
         img_x, img_y, img_w, img_h = 14, start_y, 58, 58
 
-        # Draw framing background and border boundary
         pdf.set_fill_color(240, 244, 241)
         pdf.set_draw_color(46, 64, 50)
         pdf.set_line_width(0.4)
@@ -947,7 +956,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     else:
         text_x = 14
 
-    # Key Details Table Column
     pdf.set_xy(text_x, start_y)
     pdf.set_text_color(46, 77, 52)
     pdf.set_font(en_font, 'B', 11)
@@ -959,14 +967,12 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     pdf.set_text_color(30, 30, 30)
 
-    # Crop Name Row
     pdf.set_x(text_x)
     pdf.set_font(en_font, 'B', 9.5)
     pdf.cell(28, 6, 'Crop Name:', ln=False)
     pdf.set_font(en_font, '', 9.5)
     pdf.cell(0, 6, f'{crop_name} ({crop_name_ur})', ln=True)
 
-    # Disease Name Row
     pdf.set_x(text_x)
     pdf.set_font(en_font, 'B', 9.5)
     pdf.cell(28, 6, 'Disease:', ln=False)
@@ -977,7 +983,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         pdf.set_text_color(46, 125, 50)
     pdf.cell(0, 6, f'{disease_en} / {disease_ur}', ln=True)
 
-    # Status Row
     pdf.set_text_color(30, 30, 30)
     pdf.set_x(text_x)
     pdf.set_font(en_font, 'B', 9.5)
@@ -994,16 +999,13 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     )
     pdf.cell(0, 6, status_str, ln=True)
 
-    # Reset Y position below image section
     pdf.set_xy(14, max(pdf.get_y(), start_y + 63))
 
-    # Divider
     pdf.set_draw_color(210, 220, 212)
     pdf.set_line_width(0.2)
     pdf.line(14, pdf.get_y(), 196, pdf.get_y())
     pdf.ln(5)
 
-    # 3. English Diagnostic Section
     pdf.set_text_color(30, 80, 40)
     pdf.set_font(en_font, 'B', 11)
     pdf.cell(0, 6, 'ENGLISH DIAGNOSTIC DETAILS', ln=True)
@@ -1025,13 +1027,11 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.multi_cell(182, 5, result.get('diagnosis_en', 'N/A'))
     pdf.ln(5)
 
-    # Divider
     pdf.set_draw_color(210, 220, 212)
     pdf.set_line_width(0.2)
     pdf.line(14, pdf.get_y(), 196, pdf.get_y())
     pdf.ln(5)
 
-    # 4. Urdu Diagnostic Section (Formatted Right-to-Left)
     if has_urdu_font:
         pdf.set_text_color(30, 80, 40)
         pdf.set_font('UrduFont', '', 13)
@@ -1050,7 +1050,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         pdf.set_text_color(40, 40, 40)
         pdf.set_font('UrduFont', '', 10.5)
 
-        # Urdu Symptoms
         pdf.cell(0, 6, format_urdu_pdf_text('علامات:'), ln=True, align='R')
         symptoms_ur_reshaped = format_urdu_pdf_text(
             result.get('symptoms_ur', 'N/A')
@@ -1058,7 +1057,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         pdf.multi_cell(182, 7, symptoms_ur_reshaped, align='R')
         pdf.ln(3)
 
-        # Urdu Diagnosis
         pdf.cell(
             0, 6, format_urdu_pdf_text('تشخیص اور علاج:'), ln=True, align='R'
         )
@@ -1067,7 +1065,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         )
         pdf.multi_cell(182, 7, diagnosis_ur_reshaped, align='R')
 
-    # 5. Clean Dynamic PDF Filename (<Crop>_<Disease>_Report.pdf)
     clean_crop = re.sub(r'[^a-zA-Z0-9]', '_', crop_name).strip('_')
     clean_disease = re.sub(r'[^a-zA-Z0-9]', '_', disease_en).strip('_')
     pdf_filename = f'{clean_crop}_{clean_disease}_Report.pdf'
@@ -1181,13 +1178,9 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         "<p style='text-align: center; color: #b0bec5; margin-top: 0; font-size: 1rem;'>AI-Powered Bilingual Crop Disease Detection & Advice</p>"
     )
 
-    # ---------------------------------------------------------------------------
-    # Step 1: Crop Selection System
-    # ---------------------------------------------------------------------------
     with gr.Column(elem_id="step1-container"):
         gr.Markdown("<div class='step1-title'>Step 1: Select Crop Type & Variety</div>")
         
-        # Top Tier - Seasonal Filter Tabs
         season_radio = gr.Radio(
             choices=SEASON_CHOICES,
             value=OPT_ALL,
@@ -1196,7 +1189,6 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
             elem_id="season-tabs"
         )
         
-        # Bottom Tier - Dynamic Crop Selection Row
         crop_selector = gr.Radio(
             choices=CROP_CHOICES,
             value=None,
@@ -1206,12 +1198,11 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
         )
 
     with gr.Row(elem_classes=["three-col-row"]):
-        # English Output Column
         with gr.Column(scale=1):
             en_output = gr.HTML(value=init_en)
             en_audio_container = gr.HTML(value="", visible=False)
 
-        # Image Upload Column (Updated Step 2 Header with Step 1 Matching Font Style)
+        # Step 2 Upload Box (Explicit Container Target)
         with gr.Column(scale=1):
             gr.Markdown("<div class='step1-title'>Step 2: Upload Crop Photo  |  مرحلہ ۲: تصویر اپلوڈ کریں</div>")
             crop_image = gr.Image(
@@ -1220,7 +1211,6 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
                 elem_id="crop-image-box",
             )
 
-        # Urdu Output Column
         with gr.Column(scale=1):
             ur_output = gr.HTML(value=init_ur)
             ur_audio_container = gr.HTML(value="", visible=False)
