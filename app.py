@@ -45,7 +45,7 @@ PDF_CROPS = {
     'Rice': 'reference_docs/2-6-Diseases-of-Rice.pdf',
     'Safflower': 'reference_docs/24-28-Diseases-of-safflower.pdf',
     'Sesamum': 'reference_docs/22-12--Diseases-of-Sesamum.pdf',
-    'Soybean': 'reference_docs/Soybean-diseasePlantVillage.pdf',
+    'Soybean': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
     'Sugarcane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
     'Sunflower': 'reference_docs/Diseases_of_Sunflower_Guide.pdf',
     'Tobacco': 'reference_docs/Tobacco-disease-PlantVillage.pdf',
@@ -100,10 +100,11 @@ VOICE_EN = "en-US-AvaNeural"
 VOICE_UR = "ur-PK-UzmaNeural"
 
 # ---------------------------------------------------------------------------
-# Text-to-Speech (TTS) Setup
+# Text-to-Speech (TTS) Setup & Bilingual Loading Audio
 # ---------------------------------------------------------------------------
-LOADING_ANNOUNCEMENT_TEXT = "Your crop photo is being analyzed by our AI diagnostic model. Please wait while we process your request."
-LOADING_AUDIO_PATH = os.path.join(REPORTS_DIR, 'loading_announcement.mp3')
+LOADING_ANNOUNCEMENT_EN = "Your crop photo is being analyzed by our AI diagnostic model. Please wait while we process your request."
+LOADING_ANNOUNCEMENT_UR = "آپ کی فصل کی تصویر کا تجزیہ جاری ہے۔ براہ کرم کچھ دیر انتظار فرمائیں۔"
+LOADING_AUDIO_PATH = os.path.join(REPORTS_DIR, 'loading_announcement_bilingual.mp3')
 
 def generate_speech(text: str, voice: str, filepath: str):
     async def _generate():
@@ -119,7 +120,24 @@ def generate_speech(text: str, voice: str, filepath: str):
 
 def pregenerate_loading_audio():
     if not os.path.exists(LOADING_AUDIO_PATH):
-        generate_speech(LOADING_ANNOUNCEMENT_TEXT, VOICE_EN, LOADING_AUDIO_PATH)
+        path_en = os.path.join(REPORTS_DIR, 'loading_en.mp3')
+        path_ur = os.path.join(REPORTS_DIR, 'loading_ur.mp3')
+        
+        generate_speech(LOADING_ANNOUNCEMENT_EN, VOICE_EN, path_en)
+        generate_speech(LOADING_ANNOUNCEMENT_UR, VOICE_UR, path_ur)
+        
+        try:
+            if os.path.exists(path_en) and os.path.exists(path_ur):
+                with open(path_en, 'rb') as f_en, open(path_ur, 'rb') as f_ur:
+                    bilingual_bytes = f_en.read() + f_ur.read()
+                
+                with open(LOADING_AUDIO_PATH, 'wb') as f_out:
+                    f_out.write(bilingual_bytes)
+                
+                if os.path.exists(path_en): os.remove(path_en)
+                if os.path.exists(path_ur): os.remove(path_ur)
+        except Exception as e:
+            print(f"Error merging bilingual loading audio: {e}")
 
 pregenerate_loading_audio()
 
@@ -1091,39 +1109,21 @@ def process_diagnosis(pil_image, crop_choice):
         return
 
     try:
-        # Generate analyzing voice prompts for alternating playback
-        en_load_audio = create_tts_audio("Analyzing crop image, please wait...", lang='en')
-        ur_load_audio = create_tts_audio("براہ کرم انتظار کریں، تصویر کا تجزیہ کیا جا رہا ہے۔", lang='ur')
-        
-        en_audio_html = f'<audio autoplay src="/file={en_load_audio}"></audio>' if en_load_audio else ""
-        ur_audio_html = f'<audio autoplay src="/file={ur_load_audio}"></audio>' if ur_load_audio else ""
+        # 1. Display loading UI with bilingual looping background audio
+        yield (
+            get_loader_html_en(),
+            get_loader_html_ur(),
+            None,
+            gr.update(interactive=False),
+            gr.update(value="", visible=False),
+            gr.update(value="", visible=False)
+        )
 
-        # Execute analysis in a background thread while alternating English and Urdu audio
+        # 2. Execute diagnosis in background thread
         with concurrent.futures.ThreadPoolExecutor() as executor:
             future = executor.submit(diagnose_crop_image, pil_image, crop_choice)
-            
-            toggle = True
             while not future.done():
-                if toggle:
-                    yield (
-                        get_loader_html_en(),
-                        get_loader_html_ur(),
-                        None,
-                        gr.update(interactive=False),
-                        gr.update(value=en_audio_html, visible=True),
-                        gr.update(value="", visible=False)
-                    )
-                else:
-                    yield (
-                        get_loader_html_en(),
-                        get_loader_html_ur(),
-                        None,
-                        gr.update(interactive=False),
-                        gr.update(value="", visible=False),
-                        gr.update(value=ur_audio_html, visible=True)
-                    )
-                toggle = not toggle
-                time.sleep(2.5)
+                time.sleep(0.5)
 
             res = future.result()
 
@@ -1156,6 +1156,7 @@ def process_diagnosis(pil_image, crop_choice):
 
         pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
 
+        # 3. Yield final output (replaces loader HTML and stops loading audio)
         yield (
             en_html,
             ur_html,
