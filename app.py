@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import time
+import concurrent.futures
 import uuid
 import warnings
 from datetime import datetime, timedelta, timezone
@@ -80,7 +81,7 @@ CROP_SEASON = {
 }
 
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
-MODEL = 'gemini-3.6-flash'
+MODEL = 'gemini-2.5-flash'
 
 client = genai.Client(api_key=os.environ.get('GEMINI_API_KEY', ''))
 
@@ -1071,6 +1072,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.output(out_path)
     return out_path
 
+
 # ---------------------------------------------------------------------------
 # Core Handler
 # ---------------------------------------------------------------------------
@@ -1088,17 +1090,43 @@ def process_diagnosis(pil_image, crop_choice):
         )
         return
 
-    yield (
-        get_loader_html_en(),
-        get_loader_html_ur(),
-        None,
-        gr.update(interactive=False),
-        gr.update(value="", visible=False),
-        gr.update(value="", visible=False)
-    )
-
     try:
-        res = diagnose_crop_image(pil_image, crop_choice)
+        # Generate analyzing voice prompts for alternating playback
+        en_load_audio = create_tts_audio("Analyzing crop image, please wait...", lang='en')
+        ur_load_audio = create_tts_audio("براہ کرم انتظار کریں، تصویر کا تجزیہ کیا جا رہا ہے۔", lang='ur')
+        
+        en_audio_html = f'<audio autoplay src="/file={en_load_audio}"></audio>' if en_load_audio else ""
+        ur_audio_html = f'<audio autoplay src="/file={ur_load_audio}"></audio>' if ur_load_audio else ""
+
+        # Execute analysis in a background thread while alternating English and Urdu audio
+        with concurrent.futures.ThreadPoolExecutor() as executor:
+            future = executor.submit(diagnose_crop_image, pil_image, crop_choice)
+            
+            toggle = True
+            while not future.done():
+                if toggle:
+                    yield (
+                        get_loader_html_en(),
+                        get_loader_html_ur(),
+                        None,
+                        gr.update(interactive=False),
+                        gr.update(value=en_audio_html, visible=True),
+                        gr.update(value="", visible=False)
+                    )
+                else:
+                    yield (
+                        get_loader_html_en(),
+                        get_loader_html_ur(),
+                        None,
+                        gr.update(interactive=False),
+                        gr.update(value="", visible=False),
+                        gr.update(value=ur_audio_html, visible=True)
+                    )
+                toggle = not toggle
+                time.sleep(2.5)
+
+            res = future.result()
+
         log_diagnosis(crop_choice, res)
         crop_ur = CROP_NAME_UR.get(crop_choice, crop_choice)
 
@@ -1146,25 +1174,6 @@ def process_diagnosis(pil_image, crop_choice):
             gr.update(value="", visible=False),
             gr.update(value="", visible=False)
         )
-
-def update_season_filter(selected_season):
-    new_choices = build_crop_choices(selected_season)
-    return gr.update(choices=new_choices, value=None)
-
-def clear_all():
-    en, ur = format_initial_state()
-    default_choices = build_crop_choices(OPT_ALL)
-    return (
-        OPT_ALL,
-        gr.update(choices=default_choices, value=None),
-        None, en, ur, None,
-        gr.update(value=None, interactive=False),
-        gr.update(value="", visible=False),
-        gr.update(value="", visible=False)
-    )
-
-init_en, init_ur = format_initial_state()
-
 # ---------------------------------------------------------------------------
 # Gradio Interface Construction
 # ---------------------------------------------------------------------------
