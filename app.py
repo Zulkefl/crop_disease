@@ -80,7 +80,7 @@ CROP_SEASON = {
 }
 
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
-MODEL = 'gemini-3.6-flash'
+MODEL = 'gemini-2.5-flash'
 
 client = genai.Client(api_key=os.environ.get('GEMINI_API_KEY', ''))
 
@@ -571,8 +571,15 @@ html, body {
 .three-col-row { 
     display: flex !important; 
     flex-direction: row !important; 
+    flex-wrap: nowrap !important; 
     gap: 16px !important; 
     width: 100% !important; 
+    align-items: stretch !important;
+}
+
+.three-col-row > div { 
+    flex: 1 1 0 !important; 
+    min-width: 0 !important; 
 }
 
 .result-card { 
@@ -665,7 +672,6 @@ html, body {
     100% { transform: rotate(450deg); box-shadow: 0 6px 12px 0 #81c784 inset; }
 }
 '''
-
 def urdu_block(inner_html):
     return f'<div class="result-card urdu-block">{inner_html}</div>'
 
