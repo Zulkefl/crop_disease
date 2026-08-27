@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import functools
 import json
 import logging
 import os
@@ -278,7 +279,10 @@ def load_reference_text(path):
             return f.read()
     return extract_pdf_text(path)
 
+@functools.lru_cache(maxsize=None)
 def get_crop_reference(crop_name: str) -> str:
+    # Cached after first use per crop -- avoids re-parsing the same PDF
+    # with pdfplumber on every single diagnosis request.
     path = PDF_CROPS.get(crop_name)
     if path and os.path.isfile(path):
         return load_reference_text(path)
@@ -313,8 +317,9 @@ OUTPUT INSTRUCTIONS FOR DIAGNOSIS:
 1. Crop Name: State the standard crop name in English and authentic Urdu script.
 2. Disease Name: Identify the exact plant disease in English and its standard native agricultural Urdu name.
 3. Symptoms: Provide a clear, detailed description of observable field symptoms in English and natural Urdu.
-4. Diagnosis: Provide a real-life diagnostic analysis and practical field solution (root cause, prognosis, actionable remedy) in English and natural Urdu.
-5. Source Reference: State the reference PDF document path or name used to verify symptoms and remedies.
+4. Diagnosis: Explain the underlying cause and likely prognosis of the disease (why it happens, how it spreads, what happens if untreated) in English and natural Urdu. Do NOT include treatment steps here.
+5. Management: Provide clear, practical, step-by-step field management and treatment guidance (e.g. recommended fungicide/pesticide class, cultural practices, prevention for future seasons, local measurements/dosage where relevant) that a Pakistani farmer can act on immediately, in English and natural agricultural Urdu.
+6. Source Reference: State the reference PDF document path or name used to verify symptoms and remedies (used internally for records; not shown to the farmer).
 
 REFERENCE DOCUMENT:
 <<REFERENCE_TEXT>>
@@ -332,6 +337,8 @@ class DiagnosisSchema(BaseModel):
     symptoms_ur: str
     diagnosis_en: str
     diagnosis_ur: str
+    management_en: str
+    management_ur: str
     source_ref: str
 
 def build_system_prompt(crop_name, reference_text):
@@ -386,7 +393,7 @@ def diagnose_crop_image(pil_image, crop_name):
         contents=[f'Examine this {crop_name.lower()} photo and return the JSON described.', pil_image],
         config=types.GenerateContentConfig(
             system_instruction=system_prompt,
-            max_output_tokens=800,
+            max_output_tokens=1000,
             response_mime_type='application/json',
             response_schema=DiagnosisSchema,
             thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MINIMAL),
@@ -775,7 +782,6 @@ def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur, en_audio="", 
     return en_html, ur_html, en_text, ur_text
 
 def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
-    ref_doc = PDF_CROPS.get(crop_name, "N/A")
     en_html = english_block(f'''
     <div>
         <div class="card-header-row">
@@ -785,7 +791,6 @@ def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
             <p><b>Crop:</b> <b>{crop_name}</b></p>
             <p><b style="color: #66bb6a;">Disease: None (Healthy)</b></p>
             <p>The uploaded photo shows no visible signs of disease or infection.</p>
-            <p style="margin-top: 12px; font-size: 0.8rem; color: #81c784; border-top: 1px dashed #2e4032; padding-top: 6px;"><b>Source Reference:</b> {ref_doc}</p>
         </div>
     </div>
     {en_audio}
@@ -800,7 +805,6 @@ def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
             <p><b>فصل:</b> <b>{crop_name_ur}</b></p>
             <p><b style="color: #66bb6a;">بیماری: کوئی نہیں (صحت مند)</b></p>
             <p>اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔</p>
-            <p style="margin-top: 12px; font-size: 0.8rem; color: #81c784; border-top: 1px dashed #2e4032; padding-top: 6px;"><b>حوالہ دستاویز:</b> {ref_doc}</p>
         </div>
     </div>
     {ur_audio}
@@ -818,7 +822,8 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
     symptoms_ur = result.get('symptoms_ur', '')
     diagnosis_en = result.get('diagnosis_en', '')
     diagnosis_ur = result.get('diagnosis_ur', '')
-    source_ref = result.get('source_ref', PDF_CROPS.get(crop_name, 'N/A'))
+    management_en = result.get('management_en', '')
+    management_ur = result.get('management_ur', '')
 
     en_html = english_block(f'''
     <div>
@@ -830,7 +835,7 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
             <p style="margin-bottom: 12px;"><b>Disease:</b> <b style="color: #ffb74d;">{disease_en}</b></p>
             <p style="margin-bottom: 10px;"><b>Symptoms:</b> {symptoms_en}</p>
             <p style="margin-bottom: 10px;"><b>Diagnosis:</b> {diagnosis_en}</p>
-            <p style="margin-top: 12px; font-size: 0.8rem; color: #81c784; border-top: 1px dashed #2e4032; padding-top: 6px;"><b>Source Reference:</b> {source_ref}</p>
+            <p style="margin-bottom: 10px;"><b>Management:</b> {management_en}</p>
         </div>
     </div>
     {en_audio}
@@ -848,14 +853,15 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
             <p style="margin-top: 10px; margin-bottom: 14px;"><b>علامات:</b> {symptoms_ur}</p>
             <br>
             <p style="margin-bottom: 10px;"><b>تشخیص:</b> {diagnosis_ur}</p>
-            <p style="margin-top: 12px; font-size: 0.8rem; color: #81c784; border-top: 1px dashed #2e4032; padding-top: 6px;"><b>حوالہ دستاویز:</b> {source_ref}</p>
+            <br>
+            <p style="margin-bottom: 10px;"><b>انتظام و علاج:</b> {management_ur}</p>
         </div>
     </div>
     {ur_audio}
     ''')
 
-    en_text = f"Crop: {crop_name}. Disease: {disease_en}. Symptoms: {symptoms_en}. Real-life Diagnosis: {diagnosis_en}"
-    ur_text = f"فصل: {crop_name_ur}۔ بیماری: {disease_ur}۔ علامات: {symptoms_ur}۔ تشخیص: {diagnosis_ur}"
+    en_text = f"Crop: {crop_name}. Disease: {disease_en}. Symptoms: {symptoms_en}. Real-life Diagnosis: {diagnosis_en}. Management: {management_en}"
+    ur_text = f"فصل: {crop_name_ur}۔ بیماری: {disease_ur}۔ علامات: {symptoms_ur}۔ تشخیص: {diagnosis_ur}۔ انتظام و علاج: {management_ur}"
 
     return en_html, ur_html, en_text, ur_text
 
@@ -863,28 +869,10 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
 # PDF Report Generation
 # ---------------------------------------------------------------------------
 def format_urdu_pdf_text(text: str) -> str:
-    """Fallback path only (used if the HarfBuzz shaping engine can't be
-    enabled) — reshapes and reorders Urdu text into presentation-form,
-    visual order. NOT used when real shaping is active, since feeding
-    already-reshaped text through a shaping engine double-processes it."""
     if not text:
         return ""
     reshaped = arabic_reshaper.reshape(text)
     return get_display(reshaped)
-
-def _enable_urdu_shaping(pdf):
-    """Real OpenType shaping via HarfBuzz (requires the uharfbuzz package —
-    add it to requirements.txt). This is what actually makes a Nastaliq
-    font render as correctly joined calligraphic script instead of
-    disconnected/missing glyphs. Without uharfbuzz installed, this raises
-    and the caller falls back to format_urdu_pdf_text(), which does NOT
-    produce correct output with a Nastaliq-style font."""
-    try:
-        pdf.set_text_shaping(use_shaping_engine=True, direction='rtl', script='arab', language='urd')
-        return True
-    except Exception as e:
-        print(f'Urdu shaping engine unavailable, falling back to reshaper (lower quality): {e}')
-        return False
 
 class ProfessionalPDFReport(FPDF):
     def header(self):
@@ -927,37 +915,12 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
             en_font = 'Helvetica'
 
     has_urdu_font = False
-    urdu_shaping_enabled = False
     if os.path.isfile(URDU_FONT_PATH):
         try:
             pdf.add_font('UrduFont', '', URDU_FONT_PATH)
             has_urdu_font = True
-            urdu_shaping_enabled = _enable_urdu_shaping(pdf)
         except Exception as e:
             print(f'Urdu Font Load Error: {e}')
-
-    def urdu_text(text):
-        """Feed raw text when the real shaping engine is active (it does its
-        own reshaping/reordering); fall back to manual reshape+bidi only if
-        the shaping engine isn't available."""
-        return text if urdu_shaping_enabled else format_urdu_pdf_text(text)
-
-    def use_urdu_font(size):
-        """Switches to the Urdu font AND re-enables RTL shaping in the same
-        call — shaping is a persistent pdf-level setting in fpdf2, not
-        scoped to a font, so it must be explicitly re-armed every time we
-        return to Urdu text after rendering English."""
-        pdf.set_font('UrduFont', '', size)
-        if urdu_shaping_enabled:
-            pdf.set_text_shaping(use_shaping_engine=True, direction='rtl', script='arab', language='urd')
-
-    def use_english_font(style, size):
-        """Switches to the English font AND disables RTL shaping — without
-        this, shaping bleeds into subsequent English text and reverses it
-        (e.g. 'Crop Name:' would render as ':Crop Name')."""
-        if urdu_shaping_enabled:
-            pdf.set_text_shaping(use_shaping_engine=False)
-        pdf.set_font(en_font, style, size)
 
     gen_time = datetime.now(PKT).strftime('%B %d, %Y - %I:%M %p PKT')
     disease_en = result.get(
@@ -975,10 +938,10 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     pdf.set_xy(12, 15)
     pdf.set_text_color(129, 199, 132)
-    use_english_font('B', 15)
+    pdf.set_font(en_font, 'B', 15)
     pdf.cell(186, 7, 'CROP HEALTH DIAGNOSTIC REPORT', ln=True, align='C')
 
-    use_english_font('', 8.5)
+    pdf.set_font(en_font, '', 8.5)
     pdf.set_text_color(180, 200, 185)
     pdf.cell(186, 5, f'Generated On: {gen_time}', ln=True, align='C')
     pdf.ln(8)
@@ -1011,7 +974,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     pdf.set_xy(text_x, start_y)
     pdf.set_text_color(46, 77, 52)
-    use_english_font('B', 11)
+    pdf.set_font(en_font, 'B', 11)
     pdf.cell(0, 6, 'SUMMARY METADATA', ln=True)
     pdf.set_draw_color(46, 77, 52)
     pdf.set_line_width(0.3)
@@ -1020,48 +983,42 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     pdf.set_text_color(30, 30, 30)
 
-    def render_bilingual_row(label, en_part, ur_part, ur_color=None):
-        """Renders 'Label: English (اردو)' — the English portion uses
-        en_font, the Urdu portion switches to UrduFont with shaping.
-        Mixing both scripts in one cell() call (the previous approach)
-        renders the Urdu as nothing, since en_font has no Urdu glyphs."""
-        pdf.set_x(text_x)
-        use_english_font('B', 9.5)
-        pdf.set_text_color(30, 30, 30)
-        pdf.cell(28, 6, label, ln=False)
-
-        use_english_font('', 9.5)
-        pdf.set_text_color(*(ur_color or (30, 30, 30)))
-        prefix = f'{en_part} ('
-        pdf.cell(pdf.get_string_width(prefix) + 1, 6, prefix, ln=False)
-
-        if has_urdu_font and ur_part:
-            use_urdu_font(9.5)
-            ur_rendered = urdu_text(ur_part)
-            pdf.cell(pdf.get_string_width(ur_rendered) + 1, 6, ur_rendered, ln=False)
-
-        use_english_font('', 9.5)
-        pdf.set_text_color(*(ur_color or (30, 30, 30)))
-        pdf.cell(0, 6, ')', ln=True)
-
-    render_bilingual_row('Crop Name:', crop_name, crop_name_ur)
-
-    disease_color = (180, 50, 50) if result.get('has_disease') else (46, 125, 50)
-    render_bilingual_row('Disease:', disease_en, disease_ur, ur_color=disease_color)
-
-    if result.get('has_disease'):
-        status_en, status_ur = 'Infected', 'متاثرہ'
-    elif not result.get('image_matches_selected_crop'):
-        status_en, status_ur = 'Mismatch', 'غیر متعلقہ'
-    else:
-        status_en, status_ur = 'Healthy', 'صحت مند'
-    render_bilingual_row('Status:', status_en, status_ur)
+    pdf.set_x(text_x)
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(28, 6, 'Crop Name:', ln=False)
+    pdf.set_font(en_font, '', 9.5)
+    pdf.cell(0, 6, f'{crop_name} ({crop_name_ur})', ln=True)
 
     pdf.set_x(text_x)
-    use_english_font('B', 9.5)
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(28, 6, 'Disease:', ln=False)
+    pdf.set_font(en_font, '', 9.5)
+    if result.get('has_disease'):
+        pdf.set_text_color(180, 50, 50)
+    else:
+        pdf.set_text_color(46, 125, 50)
+    pdf.cell(0, 6, f'{disease_en} / {disease_ur}', ln=True)
+
     pdf.set_text_color(30, 30, 30)
+    pdf.set_x(text_x)
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(28, 6, 'Status:', ln=False)
+    pdf.set_font(en_font, '', 9.5)
+    status_str = (
+        'Infected / متاثرہ'
+        if result.get('has_disease')
+        else (
+            'Mismatch / غیر متعلقہ'
+            if not result.get('image_matches_selected_crop')
+            else 'Healthy / صحت مند'
+        )
+    )
+    pdf.cell(0, 6, status_str, ln=True)
+
+    pdf.set_x(text_x)
+    pdf.set_font(en_font, 'B', 9.5)
     pdf.cell(28, 6, 'Source Doc:', ln=False)
-    use_english_font('', 8.5)
+    pdf.set_font(en_font, '', 8.5)
     pdf.set_text_color(100, 130, 110)
     pdf.cell(0, 6, source_ref, ln=True)
 
@@ -1073,7 +1030,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.ln(5)
 
     pdf.set_text_color(30, 80, 40)
-    use_english_font('B', 11)
+    pdf.set_font(en_font, 'B', 11)
     pdf.cell(0, 6, 'ENGLISH DIAGNOSTIC DETAILS', ln=True)
     pdf.set_draw_color(30, 80, 40)
     pdf.set_line_width(0.3)
@@ -1081,16 +1038,22 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.ln(4)
 
     pdf.set_text_color(40, 40, 40)
-    use_english_font('B', 9.5)
+    pdf.set_font(en_font, 'B', 9.5)
     pdf.cell(0, 5, 'Symptoms:', ln=True)
-    use_english_font('', 9)
+    pdf.set_font(en_font, '', 9)
     pdf.multi_cell(182, 5, result.get('symptoms_en', 'N/A'))
     pdf.ln(3)
 
-    use_english_font('B', 9.5)
-    pdf.cell(0, 5, 'Diagnosis & Management:', ln=True)
-    use_english_font('', 9)
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(0, 5, 'Diagnosis:', ln=True)
+    pdf.set_font(en_font, '', 9)
     pdf.multi_cell(182, 5, result.get('diagnosis_en', 'N/A'))
+    pdf.ln(3)
+
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.cell(0, 5, 'Management:', ln=True)
+    pdf.set_font(en_font, '', 9)
+    pdf.multi_cell(182, 5, result.get('management_en', 'N/A'))
     pdf.ln(5)
 
     pdf.set_draw_color(210, 220, 212)
@@ -1100,11 +1063,11 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     if has_urdu_font:
         pdf.set_text_color(30, 80, 40)
-        use_urdu_font(13)
+        pdf.set_font('UrduFont', '', 13)
         pdf.cell(
             0,
             7,
-            urdu_text('اردو تشخیصی تفصیلات'),
+            format_urdu_pdf_text('اردو تشخیصی تفصیلا ت'),
             ln=True,
             align='R',
         )
@@ -1114,23 +1077,36 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         pdf.ln(4)
 
         pdf.set_text_color(40, 40, 40)
-        use_urdu_font(10.5)
+        pdf.set_font('UrduFont', '', 10.5)
 
-        pdf.cell(0, 6, urdu_text('علامات:'), ln=True, align='R')
-        symptoms_ur_final = urdu_text(result.get('symptoms_ur', 'N/A'))
-        pdf.multi_cell(182, 7, symptoms_ur_final, align='R')
+        pdf.cell(0, 6, format_urdu_pdf_text('علامات:'), ln=True, align='R')
+        symptoms_ur_reshaped = format_urdu_pdf_text(
+            result.get('symptoms_ur', 'N/A')
+        )
+        pdf.multi_cell(182, 7, symptoms_ur_reshaped, align='R')
         pdf.ln(3)
 
-        use_urdu_font(10.5)
         pdf.cell(
-            0, 6, urdu_text('تشخیص اور علاج:'), ln=True, align='R'
+            0, 6, format_urdu_pdf_text('تشخیص:'), ln=True, align='R'
         )
-        diagnosis_ur_final = urdu_text(result.get('diagnosis_ur', 'N/A'))
-        pdf.multi_cell(182, 7, diagnosis_ur_final, align='R')
+        diagnosis_ur_reshaped = format_urdu_pdf_text(
+            result.get('diagnosis_ur', 'N/A')
+        )
+        pdf.multi_cell(182, 7, diagnosis_ur_reshaped, align='R')
+        pdf.ln(3)
+
+        pdf.cell(
+            0, 6, format_urdu_pdf_text('انتظام و علاج:'), ln=True, align='R'
+        )
+        management_ur_reshaped = format_urdu_pdf_text(
+            result.get('management_ur', 'N/A')
+        )
+        pdf.multi_cell(182, 7, management_ur_reshaped, align='R')
 
     clean_crop = re.sub(r'[^a-zA-Z0-9]', '_', crop_name).strip('_')
     clean_disease = re.sub(r'[^a-zA-Z0-9]', '_', disease_en).strip('_')
-    pdf_filename = f'{clean_crop}_{clean_disease}_Report.pdf'
+    unique_id = uuid.uuid4().hex[:8]
+    pdf_filename = f'{clean_crop}_{clean_disease}_{unique_id}_Report.pdf'
     out_path = os.path.join(REPORTS_DIR, pdf_filename)
 
     pdf.output(out_path)
@@ -1150,19 +1126,22 @@ def process_diagnosis(pil_image, crop_choice):
             None,
             gr.update(interactive=False),
             gr.update(value="", visible=False),
-            gr.update(value="", visible=False)
+            gr.update(value="", visible=False),
+            gr.update(interactive=True)
         )
         return
 
     try:
-        # 1. Display loading UI with bilingual looping background audio
+        # 1. Display loading UI with bilingual looping background audio,
+        #    and disable Submit so a slow connection can't fire duplicate requests.
         yield (
             get_loader_html_en(),
             get_loader_html_ur(),
             None,
             gr.update(interactive=False),
             gr.update(value="", visible=False),
-            gr.update(value="", visible=False)
+            gr.update(value="", visible=False),
+            gr.update(interactive=False)
         )
 
         # 2. Execute diagnosis in background thread
@@ -1202,14 +1181,16 @@ def process_diagnosis(pil_image, crop_choice):
 
         pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
 
-        # 3. Yield final output (replaces loader HTML and stops loading audio)
+        # 3. Yield final output (replaces loader HTML and stops loading audio),
+        #    and re-enable Submit for the next diagnosis.
         yield (
             en_html,
             ur_html,
             res,
             gr.update(value=pdf_path, interactive=True),
             gr.update(value="", visible=False),
-            gr.update(value="", visible=False)
+            gr.update(value="", visible=False),
+            gr.update(interactive=True)
         )
 
     except Exception as e:
@@ -1219,7 +1200,8 @@ def process_diagnosis(pil_image, crop_choice):
             None,
             gr.update(interactive=False),
             gr.update(value="", visible=False),
-            gr.update(value="", visible=False)
+            gr.update(value="", visible=False),
+            gr.update(interactive=True)
         )
 
 # ---------------------------------------------------------------------------
@@ -1238,7 +1220,8 @@ def clear_all():
         None, en, ur, None,
         gr.update(value=None, interactive=False),
         gr.update(value="", visible=False),
-        gr.update(value="", visible=False)
+        gr.update(value="", visible=False),
+        gr.update(interactive=True)
     )
 
 init_en, init_ur = format_initial_state()
@@ -1304,13 +1287,13 @@ with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
     submit_btn.click(
         fn=process_diagnosis,
         inputs=[crop_image, crop_selector],
-        outputs=[en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
+        outputs=[en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container, submit_btn],
     )
 
     clear_btn.click(
         fn=clear_all,
         inputs=[],
-        outputs=[season_radio, crop_selector, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container],
+        outputs=[season_radio, crop_selector, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container, submit_btn],
     )
 
 if __name__ == "__main__":
