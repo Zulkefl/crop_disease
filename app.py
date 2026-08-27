@@ -305,7 +305,7 @@ CRITICAL URDU TERMINOLOGY INSTRUCTIONS:
   * Bacterial Leaf Blight -> بیکٹیریائی پتے کا جھلساؤ
   * Sheath Blight -> غلاف کا جھلساؤ
   * Smut -> کنگری / کاجلیا
-  * Rust -> زنگ
+  * Rust -> رتاوا / رتوآ
   * Powdery Mildew -> سفید فپھوندی
 - Write symptoms, root causes, and practical remedies in fluent, natural agricultural Urdu using local measurements and farming vocabulary.
 
@@ -863,10 +863,28 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
 # PDF Report Generation
 # ---------------------------------------------------------------------------
 def format_urdu_pdf_text(text: str) -> str:
+    """Fallback path only (used if the HarfBuzz shaping engine can't be
+    enabled) — reshapes and reorders Urdu text into presentation-form,
+    visual order. NOT used when real shaping is active, since feeding
+    already-reshaped text through a shaping engine double-processes it."""
     if not text:
         return ""
     reshaped = arabic_reshaper.reshape(text)
     return get_display(reshaped)
+
+def _enable_urdu_shaping(pdf):
+    """Real OpenType shaping via HarfBuzz (requires the uharfbuzz package —
+    add it to requirements.txt). This is what actually makes a Nastaliq
+    font render as correctly joined calligraphic script instead of
+    disconnected/missing glyphs. Without uharfbuzz installed, this raises
+    and the caller falls back to format_urdu_pdf_text(), which does NOT
+    produce correct output with a Nastaliq-style font."""
+    try:
+        pdf.set_text_shaping(use_shaping_engine=True, direction='rtl', script='arab', language='urd')
+        return True
+    except Exception as e:
+        print(f'Urdu shaping engine unavailable, falling back to reshaper (lower quality): {e}')
+        return False
 
 class ProfessionalPDFReport(FPDF):
     def header(self):
@@ -909,12 +927,37 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
             en_font = 'Helvetica'
 
     has_urdu_font = False
+    urdu_shaping_enabled = False
     if os.path.isfile(URDU_FONT_PATH):
         try:
             pdf.add_font('UrduFont', '', URDU_FONT_PATH)
             has_urdu_font = True
+            urdu_shaping_enabled = _enable_urdu_shaping(pdf)
         except Exception as e:
             print(f'Urdu Font Load Error: {e}')
+
+    def urdu_text(text):
+        """Feed raw text when the real shaping engine is active (it does its
+        own reshaping/reordering); fall back to manual reshape+bidi only if
+        the shaping engine isn't available."""
+        return text if urdu_shaping_enabled else format_urdu_pdf_text(text)
+
+    def use_urdu_font(size):
+        """Switches to the Urdu font AND re-enables RTL shaping in the same
+        call — shaping is a persistent pdf-level setting in fpdf2, not
+        scoped to a font, so it must be explicitly re-armed every time we
+        return to Urdu text after rendering English."""
+        pdf.set_font('UrduFont', '', size)
+        if urdu_shaping_enabled:
+            pdf.set_text_shaping(use_shaping_engine=True, direction='rtl', script='arab', language='urd')
+
+    def use_english_font(style, size):
+        """Switches to the English font AND disables RTL shaping — without
+        this, shaping bleeds into subsequent English text and reverses it
+        (e.g. 'Crop Name:' would render as ':Crop Name')."""
+        if urdu_shaping_enabled:
+            pdf.set_text_shaping(use_shaping_engine=False)
+        pdf.set_font(en_font, style, size)
 
     gen_time = datetime.now(PKT).strftime('%B %d, %Y - %I:%M %p PKT')
     disease_en = result.get(
@@ -932,10 +975,10 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     pdf.set_xy(12, 15)
     pdf.set_text_color(129, 199, 132)
-    pdf.set_font(en_font, 'B', 15)
+    use_english_font('B', 15)
     pdf.cell(186, 7, 'CROP HEALTH DIAGNOSTIC REPORT', ln=True, align='C')
 
-    pdf.set_font(en_font, '', 8.5)
+    use_english_font('', 8.5)
     pdf.set_text_color(180, 200, 185)
     pdf.cell(186, 5, f'Generated On: {gen_time}', ln=True, align='C')
     pdf.ln(8)
@@ -968,7 +1011,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     pdf.set_xy(text_x, start_y)
     pdf.set_text_color(46, 77, 52)
-    pdf.set_font(en_font, 'B', 11)
+    use_english_font('B', 11)
     pdf.cell(0, 6, 'SUMMARY METADATA', ln=True)
     pdf.set_draw_color(46, 77, 52)
     pdf.set_line_width(0.3)
@@ -977,42 +1020,48 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     pdf.set_text_color(30, 30, 30)
 
-    pdf.set_x(text_x)
-    pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(28, 6, 'Crop Name:', ln=False)
-    pdf.set_font(en_font, '', 9.5)
-    pdf.cell(0, 6, f'{crop_name} ({crop_name_ur})', ln=True)
+    def render_bilingual_row(label, en_part, ur_part, ur_color=None):
+        """Renders 'Label: English (اردو)' — the English portion uses
+        en_font, the Urdu portion switches to UrduFont with shaping.
+        Mixing both scripts in one cell() call (the previous approach)
+        renders the Urdu as nothing, since en_font has no Urdu glyphs."""
+        pdf.set_x(text_x)
+        use_english_font('B', 9.5)
+        pdf.set_text_color(30, 30, 30)
+        pdf.cell(28, 6, label, ln=False)
 
-    pdf.set_x(text_x)
-    pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(28, 6, 'Disease:', ln=False)
-    pdf.set_font(en_font, '', 9.5)
+        use_english_font('', 9.5)
+        pdf.set_text_color(*(ur_color or (30, 30, 30)))
+        prefix = f'{en_part} ('
+        pdf.cell(pdf.get_string_width(prefix) + 1, 6, prefix, ln=False)
+
+        if has_urdu_font and ur_part:
+            use_urdu_font(9.5)
+            ur_rendered = urdu_text(ur_part)
+            pdf.cell(pdf.get_string_width(ur_rendered) + 1, 6, ur_rendered, ln=False)
+
+        use_english_font('', 9.5)
+        pdf.set_text_color(*(ur_color or (30, 30, 30)))
+        pdf.cell(0, 6, ')', ln=True)
+
+    render_bilingual_row('Crop Name:', crop_name, crop_name_ur)
+
+    disease_color = (180, 50, 50) if result.get('has_disease') else (46, 125, 50)
+    render_bilingual_row('Disease:', disease_en, disease_ur, ur_color=disease_color)
+
     if result.get('has_disease'):
-        pdf.set_text_color(180, 50, 50)
+        status_en, status_ur = 'Infected', 'متاثرہ'
+    elif not result.get('image_matches_selected_crop'):
+        status_en, status_ur = 'Mismatch', 'غیر متعلقہ'
     else:
-        pdf.set_text_color(46, 125, 50)
-    pdf.cell(0, 6, f'{disease_en} / {disease_ur}', ln=True)
+        status_en, status_ur = 'Healthy', 'صحت مند'
+    render_bilingual_row('Status:', status_en, status_ur)
 
+    pdf.set_x(text_x)
+    use_english_font('B', 9.5)
     pdf.set_text_color(30, 30, 30)
-    pdf.set_x(text_x)
-    pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(28, 6, 'Status:', ln=False)
-    pdf.set_font(en_font, '', 9.5)
-    status_str = (
-        'Infected / متاثرہ'
-        if result.get('has_disease')
-        else (
-            'Mismatch / غیر متعلقہ'
-            if not result.get('image_matches_selected_crop')
-            else 'Healthy / صحت مند'
-        )
-    )
-    pdf.cell(0, 6, status_str, ln=True)
-
-    pdf.set_x(text_x)
-    pdf.set_font(en_font, 'B', 9.5)
     pdf.cell(28, 6, 'Source Doc:', ln=False)
-    pdf.set_font(en_font, '', 8.5)
+    use_english_font('', 8.5)
     pdf.set_text_color(100, 130, 110)
     pdf.cell(0, 6, source_ref, ln=True)
 
@@ -1024,7 +1073,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.ln(5)
 
     pdf.set_text_color(30, 80, 40)
-    pdf.set_font(en_font, 'B', 11)
+    use_english_font('B', 11)
     pdf.cell(0, 6, 'ENGLISH DIAGNOSTIC DETAILS', ln=True)
     pdf.set_draw_color(30, 80, 40)
     pdf.set_line_width(0.3)
@@ -1032,15 +1081,15 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.ln(4)
 
     pdf.set_text_color(40, 40, 40)
-    pdf.set_font(en_font, 'B', 9.5)
+    use_english_font('B', 9.5)
     pdf.cell(0, 5, 'Symptoms:', ln=True)
-    pdf.set_font(en_font, '', 9)
+    use_english_font('', 9)
     pdf.multi_cell(182, 5, result.get('symptoms_en', 'N/A'))
     pdf.ln(3)
 
-    pdf.set_font(en_font, 'B', 9.5)
+    use_english_font('B', 9.5)
     pdf.cell(0, 5, 'Diagnosis & Management:', ln=True)
-    pdf.set_font(en_font, '', 9)
+    use_english_font('', 9)
     pdf.multi_cell(182, 5, result.get('diagnosis_en', 'N/A'))
     pdf.ln(5)
 
@@ -1051,11 +1100,11 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     if has_urdu_font:
         pdf.set_text_color(30, 80, 40)
-        pdf.set_font('UrduFont', '', 13)
+        use_urdu_font(13)
         pdf.cell(
             0,
             7,
-            format_urdu_pdf_text('اردو تشخیصی تفصیلا ت'),
+            urdu_text('اردو تشخیصی تفصیلات'),
             ln=True,
             align='R',
         )
@@ -1065,22 +1114,19 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         pdf.ln(4)
 
         pdf.set_text_color(40, 40, 40)
-        pdf.set_font('UrduFont', '', 10.5)
+        use_urdu_font(10.5)
 
-        pdf.cell(0, 6, format_urdu_pdf_text('علامات:'), ln=True, align='R')
-        symptoms_ur_reshaped = format_urdu_pdf_text(
-            result.get('symptoms_ur', 'N/A')
-        )
-        pdf.multi_cell(182, 7, symptoms_ur_reshaped, align='R')
+        pdf.cell(0, 6, urdu_text('علامات:'), ln=True, align='R')
+        symptoms_ur_final = urdu_text(result.get('symptoms_ur', 'N/A'))
+        pdf.multi_cell(182, 7, symptoms_ur_final, align='R')
         pdf.ln(3)
 
+        use_urdu_font(10.5)
         pdf.cell(
-            0, 6, format_urdu_pdf_text('تشخیص اور علاج:'), ln=True, align='R'
+            0, 6, urdu_text('تشخیص اور علاج:'), ln=True, align='R'
         )
-        diagnosis_ur_reshaped = format_urdu_pdf_text(
-            result.get('diagnosis_ur', 'N/A')
-        )
-        pdf.multi_cell(182, 7, diagnosis_ur_reshaped, align='R')
+        diagnosis_ur_final = urdu_text(result.get('diagnosis_ur', 'N/A'))
+        pdf.multi_cell(182, 7, diagnosis_ur_final, align='R')
 
     clean_crop = re.sub(r'[^a-zA-Z0-9]', '_', crop_name).strip('_')
     clean_disease = re.sub(r'[^a-zA-Z0-9]', '_', disease_en).strip('_')
