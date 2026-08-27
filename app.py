@@ -931,7 +931,6 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         'disease_name_ur',
         'صحت مند' if not result.get('has_disease') else 'نامعلوم',
     )
-    source_ref = str(result.get('source_ref', PDF_CROPS.get(crop_name, 'N/A')))
 
     pdf.set_fill_color(27, 36, 30)
     pdf.rect(12, 12, 186, 22, 'F')
@@ -983,44 +982,66 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
 
     pdf.set_text_color(30, 30, 30)
 
+    # Crop Name row -- English label/value use en_font, Urdu name uses
+    # UrduFont so the Urdu glyphs actually render instead of coming out
+    # blank (the previous version drew the whole line in en_font, which
+    # has no Urdu glyphs).
     pdf.set_x(text_x)
     pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(28, 6, 'Crop Name:', ln=False)
+    pdf.write(6, 'Crop Name: ')
     pdf.set_font(en_font, '', 9.5)
-    pdf.cell(0, 6, f'{crop_name} ({crop_name_ur})', ln=True)
-
-    pdf.set_x(text_x)
-    pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(28, 6, 'Disease:', ln=False)
-    pdf.set_font(en_font, '', 9.5)
-    if result.get('has_disease'):
-        pdf.set_text_color(180, 50, 50)
+    pdf.write(6, f'{crop_name} (')
+    if has_urdu_font:
+        pdf.set_font('UrduFont', '', 10.5)
+        pdf.write(6, format_urdu_pdf_text(crop_name_ur))
     else:
-        pdf.set_text_color(46, 125, 50)
-    pdf.cell(0, 6, f'{disease_en} / {disease_ur}', ln=True)
+        pdf.set_font(en_font, '', 9.5)
+        pdf.write(6, crop_name_ur)
+    pdf.set_font(en_font, '', 9.5)
+    pdf.write(6, ')')
+    pdf.ln(6)
 
+    # Disease row -- bold + a brighter red (green when healthy) for BOTH
+    # languages, with the Urdu portion rendered in UrduFont so it's visible.
     pdf.set_text_color(30, 30, 30)
     pdf.set_x(text_x)
     pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(28, 6, 'Status:', ln=False)
-    pdf.set_font(en_font, '', 9.5)
-    status_str = (
-        'Infected / متاثرہ'
-        if result.get('has_disease')
-        else (
-            'Mismatch / غیر متعلقہ'
-            if not result.get('image_matches_selected_crop')
-            else 'Healthy / صحت مند'
-        )
-    )
-    pdf.cell(0, 6, status_str, ln=True)
+    pdf.write(6, 'Disease: ')
+    if result.get('has_disease'):
+        pdf.set_text_color(200, 0, 0)
+    else:
+        pdf.set_text_color(27, 94, 32)
+    pdf.set_font(en_font, 'B', 9.5)
+    pdf.write(6, f'{disease_en} / ')
+    if has_urdu_font:
+        pdf.set_font('UrduFont', '', 11)
+        pdf.write(6, format_urdu_pdf_text(disease_ur))
+    else:
+        pdf.set_font(en_font, 'B', 9.5)
+        pdf.write(6, disease_ur)
+    pdf.ln(6)
 
+    # Status row -- same mixed-font fix as Crop Name.
+    pdf.set_text_color(30, 30, 30)
     pdf.set_x(text_x)
     pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(28, 6, 'Source Doc:', ln=False)
-    pdf.set_font(en_font, '', 8.5)
-    pdf.set_text_color(100, 130, 110)
-    pdf.cell(0, 6, source_ref, ln=True)
+    pdf.write(6, 'Status: ')
+    if result.get('has_disease'):
+        status_en, status_ur = 'Infected', 'متاثرہ'
+    elif not result.get('image_matches_selected_crop'):
+        status_en, status_ur = 'Mismatch', 'غیر متعلقہ'
+    else:
+        status_en, status_ur = 'Healthy', 'صحت مند'
+    pdf.set_font(en_font, '', 9.5)
+    pdf.write(6, f'{status_en} / ')
+    if has_urdu_font:
+        pdf.set_font('UrduFont', '', 10.5)
+        pdf.write(6, format_urdu_pdf_text(status_ur))
+    else:
+        pdf.set_font(en_font, '', 9.5)
+        pdf.write(6, status_ur)
+    pdf.ln(6)
+    # Source Doc row removed per request.
 
     pdf.set_xy(14, max(pdf.get_y(), start_y + 63))
 
@@ -1037,21 +1058,27 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     pdf.line(14, pdf.get_y(), 85, pdf.get_y())
     pdf.ln(4)
 
-    pdf.set_text_color(40, 40, 40)
-    pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(0, 5, 'Symptoms:', ln=True)
+    def en_subheading(label):
+        pdf.set_text_color(40, 40, 40)
+        pdf.set_font(en_font, 'B', 9.5)
+        pdf.cell(0, 5, label, ln=True)
+        underline_w = pdf.get_string_width(label) + 1
+        pdf.set_draw_color(150, 165, 152)
+        pdf.set_line_width(0.2)
+        pdf.line(14, pdf.get_y(), 14 + underline_w, pdf.get_y())
+        pdf.ln(2)
+
+    en_subheading('Symptoms:')
     pdf.set_font(en_font, '', 9)
     pdf.multi_cell(182, 5, result.get('symptoms_en', 'N/A'))
     pdf.ln(3)
 
-    pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(0, 5, 'Diagnosis:', ln=True)
+    en_subheading('Diagnosis:')
     pdf.set_font(en_font, '', 9)
     pdf.multi_cell(182, 5, result.get('diagnosis_en', 'N/A'))
     pdf.ln(3)
 
-    pdf.set_font(en_font, 'B', 9.5)
-    pdf.cell(0, 5, 'Management:', ln=True)
+    en_subheading('Management:')
     pdf.set_font(en_font, '', 9)
     pdf.multi_cell(182, 5, result.get('management_en', 'N/A'))
     pdf.ln(5)
@@ -1067,7 +1094,7 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         pdf.cell(
             0,
             7,
-            format_urdu_pdf_text('اردو تشخیصی تفصیلا ت'),
+            format_urdu_pdf_text('اردو تشخیصی تفصیلات'),
             ln=True,
             align='R',
         )
@@ -1076,28 +1103,34 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
         pdf.line(125, pdf.get_y(), 196, pdf.get_y())
         pdf.ln(4)
 
-        pdf.set_text_color(40, 40, 40)
-        pdf.set_font('UrduFont', '', 10.5)
+        def ur_subheading(label):
+            pdf.set_text_color(30, 80, 40)
+            pdf.set_font('UrduFont', '', 11.5)
+            txt = format_urdu_pdf_text(label)
+            pdf.cell(0, 6, txt, ln=True, align='R')
+            underline_w = pdf.get_string_width(txt) + 2
+            pdf.set_draw_color(150, 165, 152)
+            pdf.set_line_width(0.2)
+            pdf.line(196 - underline_w, pdf.get_y(), 196, pdf.get_y())
+            pdf.ln(2)
+            pdf.set_text_color(40, 40, 40)
+            pdf.set_font('UrduFont', '', 10.5)
 
-        pdf.cell(0, 6, format_urdu_pdf_text('علامات:'), ln=True, align='R')
+        ur_subheading('علامات:')
         symptoms_ur_reshaped = format_urdu_pdf_text(
             result.get('symptoms_ur', 'N/A')
         )
         pdf.multi_cell(182, 7, symptoms_ur_reshaped, align='R')
         pdf.ln(3)
 
-        pdf.cell(
-            0, 6, format_urdu_pdf_text('تشخیص:'), ln=True, align='R'
-        )
+        ur_subheading('تشخیص:')
         diagnosis_ur_reshaped = format_urdu_pdf_text(
             result.get('diagnosis_ur', 'N/A')
         )
         pdf.multi_cell(182, 7, diagnosis_ur_reshaped, align='R')
         pdf.ln(3)
 
-        pdf.cell(
-            0, 6, format_urdu_pdf_text('انتظام و علاج:'), ln=True, align='R'
-        )
+        ur_subheading('انتظام و علاج:')
         management_ur_reshaped = format_urdu_pdf_text(
             result.get('management_ur', 'N/A')
         )
