@@ -81,7 +81,7 @@ CROP_SEASON = {
 }
 
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
-MODEL = 'gemini-2.5-flash'
+MODEL = 'gemini-3.6-flash'
 
 client = genai.Client(api_key=os.environ.get('GEMINI_API_KEY', ''))
 
@@ -1174,6 +1174,28 @@ def process_diagnosis(pil_image, crop_choice):
             gr.update(value="", visible=False),
             gr.update(value="", visible=False)
         )
+
+# ---------------------------------------------------------------------------
+# UI Helpers & Handlers
+# ---------------------------------------------------------------------------
+def update_season_filter(selected_season):
+    new_choices = build_crop_choices(selected_season)
+    return gr.update(choices=new_choices, value=None)
+
+def clear_all():
+    en, ur = format_initial_state()
+    default_choices = build_crop_choices(OPT_ALL)
+    return (
+        OPT_ALL,
+        gr.update(choices=default_choices, value=None),
+        None, en, ur, None,
+        gr.update(value=None, interactive=False),
+        gr.update(value="", visible=False),
+        gr.update(value="", visible=False)
+    )
+
+init_en, init_ur = format_initial_state()
+
 # ---------------------------------------------------------------------------
 # Gradio Interface Construction
 # ---------------------------------------------------------------------------
