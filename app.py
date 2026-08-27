@@ -45,7 +45,7 @@ PDF_CROPS = {
     'Rice': 'reference_docs/2-6-Diseases-of-Rice.pdf',
     'Safflower': 'reference_docs/24-28-Diseases-of-safflower.pdf',
     'Sesamum': 'reference_docs/22-12--Diseases-of-Sesamum.pdf',
-    'Soybean': 'reference_docs/24-28-Diseases-of-Oil-Seed.pdf',
+    'Soybean': 'reference_docs/Soybean-diseasePlantVillage.pdf',
     'Sugarcane': 'reference_docs/18-21-Diseases-of-Sugarcane.pdf',
     'Sunflower': 'reference_docs/Diseases_of_Sunflower_Guide.pdf',
     'Tobacco': 'reference_docs/Tobacco-disease-PlantVillage.pdf',
