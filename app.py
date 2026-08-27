@@ -305,7 +305,7 @@ CRITICAL URDU TERMINOLOGY INSTRUCTIONS:
   * Bacterial Leaf Blight -> بیکٹیریائی پتے کا جھلساؤ
   * Sheath Blight -> غلاف کا جھلساؤ
   * Smut -> کنگری / کاجلیا
-  * Rust -> رتاوا / رتوآ
+  * Rust -> زنگ
   * Powdery Mildew -> سفید فپھوندی
 - Write symptoms, root causes, and practical remedies in fluent, natural agricultural Urdu using local measurements and farming vocabulary.
 
