@@ -80,7 +80,7 @@ CROP_SEASON = {
 }
 
 ALL_CROPS = sorted(list(PDF_CROPS.keys()))
-MODEL = 'gemini-2.5-flash'
+MODEL = 'gemini-3.6-flash'
 
 client = genai.Client(api_key=os.environ.get('GEMINI_API_KEY', ''))
 
