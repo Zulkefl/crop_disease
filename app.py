@@ -869,10 +869,15 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
 # PDF Report Generation
 # ---------------------------------------------------------------------------
 def format_urdu_pdf_text(text: str) -> str:
-    if not text:
-        return ""
-    reshaped = arabic_reshaper.reshape(text)
-    return get_display(reshaped)
+    # IMPORTANT: do NOT reshape/bidi-reorder here. NotoNastaliqUrdu (like most
+    # modern Nastaliq/OpenType Arabic fonts) has no glyphs at all for the
+    # legacy Arabic "Presentation Forms" codepoints that arabic_reshaper
+    # produces -- that is why Urdu text was rendering blank/garbled even
+    # after fixing the font selection. fpdf2's own text-shaping engine
+    # (enabled via pdf.set_text_shaping(True), see build_pdf_report) performs
+    # the real contextual joining + right-to-left ordering itself, and it
+    # expects the original, un-reshaped, logical-order text.
+    return text or ""
 
 class ProfessionalPDFReport(FPDF):
     def header(self):
@@ -918,6 +923,14 @@ def build_pdf_report(result, pil_image, crop_name, crop_name_ur):
     if os.path.isfile(URDU_FONT_PATH):
         try:
             pdf.add_font('UrduFont', '', URDU_FONT_PATH)
+            # Real OpenType shaping (HarfBuzz, via the "uharfbuzz" pip
+            # package) is required for Nastaliq's contextual letterforms and
+            # correct right-to-left ordering -- without this, Urdu renders
+            # blank regardless of which font is selected. has_urdu_font is
+            # only set once this succeeds, so a missing uharfbuzz install
+            # falls back to skipping the Urdu section instead of silently
+            # printing blank/broken text again.
+            pdf.set_text_shaping(True)
             has_urdu_font = True
         except Exception as e:
             print(f'Urdu Font Load Error: {e}')
