@@ -7,3 +7,4 @@ python-bidi
 edge-tts
 pillow
 gTTS
+uharfbuzz
