@@ -1,10 +1,16 @@
-gradio
-google-genai
-fpdf2
-pdfplumber
-arabic-reshaper
-python-bidi
-edge-tts
-pillow
-gTTS
-uharfbuzz
+# --- shared (core.py: Gemini diagnosis, PDF report, TTS) ---
+google-genai>=1.20.0
+fpdf2>=2.8.8
+uharfbuzz>=0.56.0          # required for pdf.set_text_shaping() -- Urdu Nastaliq rendering
+edge-tts>=7.2.8
+pdfplumber>=0.11.9
+pydantic>=2.0
+Pillow>=10.0
+
+# --- app.py: existing Gradio web demo ---
+gradio>=5.0
+
+# --- api.py: REST API for the mobile app ---
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9    # required by FastAPI for form/file uploads (POST /diagnose)
