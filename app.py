@@ -19,6 +19,11 @@ from core import (
     log_diagnosis,
 )
 
+# Serves files in ./fonts/ directly (used by CUSTOM_CSS's @font-face rules
+# below) -- must be set before the app starts serving, in both the
+# standalone (`python app.py`) and FastAPI-mounted (api.py) cases.
+gr.set_static_paths(["fonts"])
+
 # ---------------------------------------------------------------------------
 # Text-to-Speech (TTS) Setup & Bilingual Loading Audio
 # ---------------------------------------------------------------------------
@@ -162,7 +167,30 @@ def build_crop_choices(selected_season=OPT_ALL):
 CROP_CHOICES = build_crop_choices(OPT_ALL)
 
 CUSTOM_CSS = '''
-@import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap');
+@font-face {
+    font-family: 'Libre Baskerville';
+    src: url('gradio_api/file=fonts/LibreBaskerville-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Libre Baskerville';
+    src: url('gradio_api/file=fonts/LibreBaskerville-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+}
+@font-face {
+    font-family: 'Libre Baskerville';
+    src: url('gradio_api/file=fonts/LibreBaskerville-Italic.ttf') format('truetype');
+    font-weight: 400;
+    font-style: italic;
+}
+@font-face {
+    font-family: 'Noto Nastaliq Urdu';
+    src: url('gradio_api/file=fonts/NotoNastaliqUrdu-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+}
 
 html, body {
     overflow-y: auto !important;
@@ -689,7 +717,14 @@ init_en, init_ur = format_initial_state()
 # ---------------------------------------------------------------------------
 # Gradio Interface Construction
 # ---------------------------------------------------------------------------
-with gr.Blocks(css=CUSTOM_CSS, title="Crop Health Diagnoser") as demo:
+with gr.Blocks(title="Crop Health Diagnoser") as demo:
+    # Injecting CSS this way (a real <style> element in the page) instead of
+    # via Blocks(css=...) is deliberate: Blocks(css=...) is silently dropped
+    # when this app is mounted under FastAPI via gradio.mount_gradio_app()
+    # (as api.py does) instead of called with .launch() directly. A <style>
+    # tag inside the page content always renders, in both cases.
+    gr.HTML(f"<style>{CUSTOM_CSS}</style>")
+
     state_result = gr.State()
 
     gr.Markdown(
