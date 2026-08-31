@@ -27,8 +27,8 @@ gr.set_static_paths(["fonts"])
 # ---------------------------------------------------------------------------
 # Text-to-Speech (TTS) Setup & Bilingual Loading Audio
 # ---------------------------------------------------------------------------
-LOADING_ANNOUNCEMENT_EN = "Your crop photo is being analyzed by our AI diagnostic model. Please wait while we process your request."
-LOADING_ANNOUNCEMENT_UR = "آپ کی فصل کی تصویر کا تجزیہ جاری ہے۔ براہ کرم کچھ دیر انتظار فرمائیں۔"
+LOADING_ANNOUNCEMENT_EN = "Your crop photo is being analyzed by our crop detection system. Please wait while we process your request."
+LOADING_ANNOUNCEMENT_UR = "ہمارا نظامِ تشخیصِ فصلات آپ کی تصویر کا تجزیہ کر رہا ہے۔ برائے مہربانی چند لمحات انتظار فرمائیے۔"
 LOADING_AUDIO_PATH = os.path.join(REPORTS_DIR, 'loading_announcement_bilingual.mp3')
 
 def pregenerate_loading_audio():
