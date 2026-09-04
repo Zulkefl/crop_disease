@@ -10,6 +10,9 @@ from PIL import Image
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+import gradio as gr
+
+from app import demo as gradio_demo
 from core import (
     ALL_CROPS,
     CROP_NAME_UR,
@@ -113,6 +116,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Serves the existing Gradio farmer-facing form at /ui, on this same process
+# and port -- so the REST API (for the mobile app) and the web UI (for
+# farmers using a browser) both stay reachable from one deployed container.
+# app.py's own CUSTOM_CSS font-face rules use relative URLs
+# ("gradio_api/file=fonts/..."), which resolve correctly under this /ui
+# prefix without any change on that end.
+app = gr.mount_gradio_app(app, gradio_demo, path="/ui")
 
 
 def _crop_info(name: str) -> CropInfo:
@@ -305,6 +316,7 @@ async def audio(payload: AudioRequest):
 def root():
     return {
         "message": "Crop Health Diagnoser API is running.",
+        "app": "/ui",
         "docs": "/docs",
         "health": "/health",
         "crops": "/api/crops",
