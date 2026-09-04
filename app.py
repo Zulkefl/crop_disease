@@ -774,5 +774,12 @@ with gr.Blocks(title="Crop Health Diagnoser") as demo:
         outputs=[season_radio, crop_selector, crop_image, en_output, ur_output, state_result, pdf_download_btn, en_audio_container, ur_audio_container, submit_btn],
     )
 
+# Queuing must be enabled whether this file is run directly (`python app.py`)
+# or imported by api.py to be mounted under the FastAPI app -- process_diagnosis
+# is a generator (it yields multiple times to show the loader, then the
+# result), and Gradio requires queuing enabled for that streaming behavior
+# to work at all, not just for concurrency limiting.
+demo.queue(default_concurrency_limit=10)
+
 if __name__ == "__main__":
-    demo.queue(default_concurrency_limit=10).launch()
+    demo.launch()
