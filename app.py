@@ -13,6 +13,7 @@ from core import (
     VOICE_EN,
     VOICE_UR,
     build_pdf_report,
+    build_summary_text,
     create_tts_audio,
     diagnose_crop_image,
     generate_speech,
@@ -513,10 +514,7 @@ def format_mismatch(crop_name, crop_name_ur, likely_en, likely_ur, en_audio="", 
     {ur_audio}
     ''')
     
-    en_text = f"Mismatch detected. Selected crop is {crop_name}. However, the uploaded photo does not match {crop_name}. It appears to show {likely_en or 'a different crop'}."
-    ur_text = f"غیر متعلقہ تصویر۔ منتخب کردہ فصل {crop_name_ur} ہے۔ یہ تصویر {crop_name_ur} کی معلوم نہیں ہوتی۔"
-    
-    return en_html, ur_html, en_text, ur_text
+    return en_html, ur_html
 
 def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
     en_html = english_block(f'''
@@ -547,10 +545,7 @@ def format_healthy(crop_name, crop_name_ur, en_audio="", ur_audio=""):
     {ur_audio}
     ''')
     
-    en_text = f"Healthy Crop. Crop: {crop_name}. The uploaded photo shows no visible signs of disease or infection."
-    ur_text = f"صحت مند فصل۔ فصل: {crop_name_ur}۔ اپلوڈ کی گئی تصویر میں بیماری کی کوئی علامات ظاہر نہیں ہوئی ہیں۔"
-    
-    return en_html, ur_html, en_text, ur_text
+    return en_html, ur_html
 
 def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
     disease_en = result.get('disease_name_en', 'Unknown')
@@ -597,10 +592,7 @@ def format_disease(result, crop_name, crop_name_ur, en_audio="", ur_audio=""):
     {ur_audio}
     ''')
 
-    en_text = f"Crop: {crop_name}. Disease: {disease_en}. Symptoms: {symptoms_en}. Real-life Diagnosis: {diagnosis_en}. Management: {management_en}"
-    ur_text = f"فصل: {crop_name_ur}۔ بیماری: {disease_ur}۔ علامات: {symptoms_ur}۔ تشخیص: {diagnosis_ur}۔ انتظام و علاج: {management_ur}"
-
-    return en_html, ur_html, en_text, ur_text
+    return en_html, ur_html
 # ---------------------------------------------------------------------------
 # Core Handler
 # ---------------------------------------------------------------------------
@@ -643,29 +635,20 @@ def process_diagnosis(pil_image, crop_choice):
         log_diagnosis(crop_choice, res)
         crop_ur = CROP_NAME_UR.get(crop_choice, crop_choice)
 
+        # Build the spoken summary text once (shared with api.py's /api/audio
+        # via core.build_summary_text), then the HTML result card.
+        en_text, ur_text = build_summary_text(res, crop_choice, crop_ur)
+        en_audio_file = create_tts_audio(en_text, lang='en')
+        ur_audio_file = create_tts_audio(ur_text, lang='ur')
+        en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
+        ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
+
         if not res.get('image_matches_selected_crop', True):
-            _, _, en_text, ur_text = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'))
-            en_audio_file = create_tts_audio(en_text, lang='en')
-            ur_audio_file = create_tts_audio(ur_text, lang='ur')
-            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
-            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
-            en_html, ur_html, _, _ = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'), en_wave_html, ur_wave_html)
-
+            en_html, ur_html = format_mismatch(crop_choice, crop_ur, res.get('likely_actual_crop_en'), res.get('likely_actual_crop_ur'), en_wave_html, ur_wave_html)
         elif not res.get('has_disease', False):
-            _, _, en_text, ur_text = format_healthy(crop_choice, crop_ur)
-            en_audio_file = create_tts_audio(en_text, lang='en')
-            ur_audio_file = create_tts_audio(ur_text, lang='ur')
-            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
-            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
-            en_html, ur_html, _, _ = format_healthy(crop_choice, crop_ur, en_wave_html, ur_wave_html)
-
+            en_html, ur_html = format_healthy(crop_choice, crop_ur, en_wave_html, ur_wave_html)
         else:
-            _, _, en_text, ur_text = format_disease(res, crop_choice, crop_ur)
-            en_audio_file = create_tts_audio(en_text, lang='en')
-            ur_audio_file = create_tts_audio(ur_text, lang='ur')
-            en_wave_html = build_wavesurfer_player_html(en_audio_file, "wave-player-en", "Audio Summary (EN)", is_rtl=False)
-            ur_wave_html = build_wavesurfer_player_html(ur_audio_file, "wave-player-ur", "صوتی خلاصہ", is_rtl=True)
-            en_html, ur_html, _, _ = format_disease(res, crop_choice, crop_ur, en_wave_html, ur_wave_html)
+            en_html, ur_html = format_disease(res, crop_choice, crop_ur, en_wave_html, ur_wave_html)
 
         pdf_path = build_pdf_report(res, pil_image, crop_choice, crop_ur)
 
