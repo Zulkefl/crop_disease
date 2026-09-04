@@ -168,10 +168,10 @@ def get_crop_reference(crop_name: str) -> str:
     return ""
 SYSTEM_PROMPT_TEMPLATE = '''You are an expert plant pathologist examining a photo submitted as a <<CROP_NAME>> crop photo.
 
-STEP 1 — Crop Identity Check:
+STEP 1 -- Crop Identity Check:
 Determine whether the photo plausibly shows a <<CROP_NAME>> plant. Only flag a mismatch if reasonably confident.
 
-STEP 2 — Field Diagnostic & Analysis (ONLY if Step 1 found no mismatch):
+STEP 2 -- Field Diagnostic & Analysis (ONLY if Step 1 found no mismatch):
 Examine the image carefully for visible disease symptoms using strictly verified facts from the reference document below.
 
 CRITICAL URDU TERMINOLOGY INSTRUCTIONS:
@@ -305,6 +305,54 @@ CROP_NAME_UR = {
     'Turmeric': 'ہلدی',
     'Wheat': 'گندم',
 }
+def build_summary_text(result, crop_name, crop_name_ur):
+    """
+    Build the plain-language bilingual summary text used for the spoken
+    audio narration. This is the single source of truth for that text --
+    both app.py (Gradio's audio player) and api.py (/api/audio) call this,
+    so the two front-ends can never say something different for the same
+    diagnosis.
+    """
+    if not result.get('image_matches_selected_crop', True):
+        likely_en = result.get('likely_actual_crop_en')
+        en_text = (
+            f"Mismatch detected. Selected crop is {crop_name}. However, the "
+            f"uploaded photo does not match {crop_name}. It appears to show "
+            f"{likely_en or 'a different crop'}."
+        )
+        ur_text = (
+            f"غیر متعلقہ تصویر۔ منتخب کردہ فصل {crop_name_ur} ہے۔ یہ تصویر "
+            f"{crop_name_ur} کی معلوم نہیں ہوتی۔"
+        )
+        return en_text, ur_text
+
+    if not result.get('has_disease', False):
+        en_text = (
+            f"Healthy Crop. Crop: {crop_name}. The uploaded photo shows no "
+            f"visible signs of disease or infection."
+        )
+        ur_text = (
+            f"صحت مند فصل۔ فصل: {crop_name_ur}۔ اپلوڈ کی گئی تصویر میں بیماری "
+            f"کی کوئی علامات ظاہر نہیں ہوئی ہیں۔"
+        )
+        return en_text, ur_text
+
+    disease_en = result.get('disease_name_en', 'Unknown')
+    disease_ur = result.get('disease_name_ur', 'نامعلوم')
+    en_text = (
+        f"Crop: {crop_name}. Disease: {disease_en}. "
+        f"Symptoms: {result.get('symptoms_en', '')}. "
+        f"Real-life Diagnosis: {result.get('diagnosis_en', '')}. "
+        f"Management: {result.get('management_en', '')}"
+    )
+    ur_text = (
+        f"فصل: {crop_name_ur}۔ بیماری: {disease_ur}۔ "
+        f"علامات: {result.get('symptoms_ur', '')}۔ "
+        f"تشخیص: {result.get('diagnosis_ur', '')}۔ "
+        f"انتظام و علاج: {result.get('management_ur', '')}"
+    )
+    return en_text, ur_text
+
 def format_urdu_pdf_text(text: str) -> str:
     # IMPORTANT: do NOT reshape/bidi-reorder here. NotoNastaliqUrdu (like most
     # modern Nastaliq/OpenType Arabic fonts) has no glyphs at all for the
